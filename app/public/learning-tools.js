@@ -1,3 +1,5 @@
+import { modelTools } from "./model-tools.js";
+import { textTools } from "./text-tools.js";
 // Each tool owns one lesson draft and can be used with any course.
 function node(tag, text) {
   const el = document.createElement(tag);
@@ -111,7 +113,8 @@ function rhythm(parent,data,save) {
   parent.append(grid,out); display();
 }
 export const learningTools = {
-  fractions:{label:"Fraction strips",mount:fractions}, inheritance:{label:"Punnett square",mount:inheritance},
-  statistics:{label:"Data summary",mount:statistics}, palette:{label:"RGB color mixer",mount:palette},
-  rhythm:{label:"Rhythm grid",mount:rhythm}
+  ...modelTools, ...textTools,
+  fractions:{group:"Mathematics",label:"Fraction strips",mount:fractions}, inheritance:{group:"Life science",label:"Punnett square",mount:inheritance},
+  statistics:{group:"Mathematics",label:"Data summary",mount:statistics}, palette:{group:"Visual arts",label:"RGB color mixer",mount:palette},
+  rhythm:{group:"Music",label:"Rhythm grid",mount:rhythm}
 };

@@ -13,6 +13,8 @@ cd app
 node --env-file-if-exists=.env server.mjs
 ```
 
+Explore 31 learning tools in **Workshop → Learning tools** or open **Workspace** inside any lesson. The subject menu includes fraction and geometry manipulatives, physical and ecological models, geography, economics, music, animation, language study, and historical analysis.
+
 ## Bring a subject
 
 Give the [course authoring prompt](skills/make-course/SKILL.md) and a topic to a coding agent or chat assistant. It can build a course from sources, examples, practice questions, and teach-back rubrics. Import its JSON in Workshop, or [submit a course](docs/CONTRIBUTING.md) for everyone to use. Courses can add coding labs, simulations, and supplementary readings when they fit the subject.

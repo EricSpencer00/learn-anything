@@ -260,6 +260,39 @@ test('Academy browser workflows', async t => {
     } finally { await context.close(); }
   });
 
+  await t.test('subject library renders every tool and saves lesson-specific input', async workflow => {
+    const {page,context,errors} = await fixture(workflow,{width:390,height:844});
+    try {
+      await page.goto(origin + '/#lesson/reading-primary-sources/observation');
+      await page.getByRole('button',{name:'Workspace',exact:true}).click();
+      const picker=page.getByLabel('Workspace',{exact:true});
+      const choices=await picker.locator('option').evaluateAll(options=>options.map(o=>[o.value,o.textContent]));
+      assert.equal(choices.length,31);
+      for(const [id,title] of choices) {
+        await picker.selectOption(id);
+        await heading(page,title,3);
+      }
+      await picker.selectOption('arrays');
+      await page.getByLabel('Rows',{exact:true}).fill('7');
+      assert.equal(await page.locator('.dot-array span').count(),28);
+      await picker.selectOption('probability');
+      assert.equal(await page.locator('meter').count(),11);
+      await picker.selectOption('timeline');
+      await page.getByLabel('Events',{exact:true}).fill('20 | Second event\n-10 | First event');
+      await page.getByText('10 BCE — First event',{exact:true}).waitFor();
+      await picker.selectOption('concordance');
+      await page.getByText('2 matching occurrences.').waitFor();
+      await picker.selectOption('recall');
+      await page.getByRole('button',{name:'Reveal answer'}).click();
+      await page.getByText('hello',{exact:true}).waitFor();
+      await page.reload();
+      await page.getByText('hello',{exact:true}).waitFor();
+      await picker.selectOption('arrays');
+      assert.equal(await page.locator('.dot-array span').count(),28);
+      assert.deepEqual(errors,[]);
+    } finally { await context.close(); }
+  });
+
   await t.test('signed-in draft, persisted plan, and calendar feed', async workflow => {
     const {context, page, errors} = await fixture(workflow, {width: 1200, height: 860});
     try {

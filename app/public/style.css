@@ -510,3 +510,9 @@ dialog::backdrop {
 .color-sample {height:5rem;border:1px solid #47695e}
 .rhythm-grid {display:grid;grid-template-columns:repeat(4,1fr);gap:.3rem}
 .rhythm-grid button[aria-pressed="false"] {background:#fff;color:#234;border:1px solid #678}
+.dot-array {display:grid;gap:.18em;color:#197567;line-height:1.1}
+.triangle-model {background:#217d70;clip-path:polygon(0 0,0 100%,100% 100%)}
+.model-result {padding:1rem;background:#f2f6f4;margin-block:1rem}
+.model-result dl {display:grid;grid-template-columns:minmax(0,1fr) minmax(4em,1fr);gap:.5rem}
+.model-result dd {margin:0;font-variant-numeric:tabular-nums}
+.model-result meter {display:block;width:100%}

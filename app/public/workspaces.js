@@ -133,6 +133,19 @@ export function mountWorkspace(parent, lesson, record, save) {
     }
   }
   const mode = Object.hasOwn(workspaceNames,data.mode) ? data.mode : lesson.workspace || "writing";
-  panel.append(select("Workspace",Object.entries(workspaceNames),mode,v => { write("mode",v); show(v); }),element("p",lesson.question),stage);
+  const picker = select("Workspace", [], mode, v => { write("mode",v); show(v); });
+  const menu = picker.querySelector("select"), groups = new Map();
+  for (const [id,label] of Object.entries(workspaceNames)) {
+    const group = learningTools[id]?.group || "General";
+    if (!groups.has(group)) groups.set(group, []);
+    groups.get(group).push([id,label]);
+  }
+  for (const group of [...groups.keys()].sort()) {
+    const options = element("optgroup"); options.label = group;
+    for (const [id,label] of groups.get(group).sort((a,b)=>a[1].localeCompare(b[1]))) options.append(new Option(label,id));
+    menu.append(options);
+  }
+  menu.value = mode;
+  panel.append(picker,element("p",lesson.question),stage);
   parent.replaceChildren(panel); show(mode);
 }

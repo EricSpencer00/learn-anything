@@ -37,7 +37,7 @@ Return a JSON object in a fenced block with these fields:
 Each module has id (unique lowercase kebab-case), title, minutes (positive
 integer), objectives (list of strings), reading, example, question, answer,
 teach (teach-back prompt), rubric (list of observable criteria), source
-(exact title or URL from sources), and optionally lab. Set workspace to writing, evidence, latex, logic, fractions, inheritance, statistics, palette, or rhythm to select the starting tool. Learners can switch tools. A two-input logic exercise may set logicTarget to four binary digits ordered by AB = 00, 01, 10, 11.
+(exact title or URL from sources), and optionally lab. Set workspace to writing, evidence, latex, logic, fractions, inheritance, statistics, palette, rhythm, placevalue, arrays, balance, triangles, probability, slope, motion, lever, waves, density, ecology, quadrat, mapscale, demography, breakeven, tempo, frames, pixels, timeline, concordance, recall, or argument to select the starting tool. Learners can switch tools. A two-input logic exercise may set logicTarget to four binary digits ordered by AB = 00, 01, 10, 11.
 
 Each lab has prompt, starter, tests, and solution. Starter and solution are
 JavaScript strings declaring function solve(...). Use pure and deterministic
