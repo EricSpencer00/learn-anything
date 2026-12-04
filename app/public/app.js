@@ -1,7 +1,6 @@
 import { mountDrill } from "./adaptive.js";
 import { loadAuthorPrompt, validateDraft } from "./workshop.js";
 import { renderCompanion } from "./companion.js";
-import { plot } from "./plots.js";
 import { close } from "./numeric.mjs";
 
 const $ = (s) => document.querySelector(s), app = $("#app");
@@ -88,8 +87,8 @@ function save(c, m, values) {
 }
 const section = (s, more = "") => `<div class="section-title"><h2>${esc(s)}</h2>${more}</div>`;
 function courseVisual(c, dark = false) {
-  return published.has(c.id) && Number.isInteger(c.activities?.illustration)
-    ? plot(c.activities.illustration, dark) : "";
+  return published.has(c.id) && c.activities?.illustration
+    ? '<img alt="" style="width:100%;height:100%;object-fit:contain" src="/courses/' + c.id + '/cover' + (dark ? '-dark' : '') + '.svg">'  : "";
 }
 function card(c) {
   return `<a class="card" href="#course/${c.id}"><div class="tile-plot">${
@@ -174,10 +173,9 @@ function coursePage(c) {
   }</p><div class="actions"><a class="button" href="${
     link(c, c.modules.find((m) => (grade(c, m) ?? 0) < 80) || c.modules[0])
   }">Study this course</a><a href="#plan/${c.id}">Set a finish date</a>${
-    published.has(c.id) && c.activities?.explorer && c.activities?.companion
-      ? '<a href="#companion/' + c.id + '">Supplementary problems</a> <a href="#explore/' + c.id +
-        '">Interactive lab</a>'
-      : ""
+    published.has(c.id) && c.activities?.companion ? '<a href="#companion/' + c.id + '">Supplementary problems</a>' : ""
+  }${
+    published.has(c.id) && c.activities?.explorer ? '<a href="#explore/' + c.id + '">Interactive lab</a>' : ""
   }</div>${section("Lessons")}<ul class="rows panel">${
     c.modules.map((m) =>
       `<li><a href="${link(c, m)}">${esc(m.title)}</a><span class="meta">${
@@ -215,7 +213,8 @@ function lesson(c, m, requested) {
     "Study",
     "Practice",
     ...(m.lab ? ["Code lab"] : []),
-    ...(published.has(c.id) ? ["Teach back", "Submit repo"] : []),
+    ...(published.has(c.id) ? ["Teach back"] : []),
+    ...(published.has(c.id) && m.lab ? ["Submit repo"] : []),
   ];
   let active = requested === "practice" ? "Practice" : (d.data.tab || "Study");
   function stage(tab) {

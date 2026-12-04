@@ -42,7 +42,7 @@ Give this README to a coding agent with web access. Tell it your Cloudflare zone
 
 ### Publish from the Cloudflare dashboard
 
-Run `python3 scripts/pages-bundle.py` from this directory using an installed Wrangler. Upload the generated `.pages-build/numerical-studio-pages.zip` to a Pages direct-upload deployment. Verify that the upload list includes **index.html** and **_worker.js**. Bind the D1 database to **DB**, execute the three SQL migrations in its D1 console, and put the OAuth and AI settings in the production environment. Deploy the bundle again after changing Pages bindings or variables. Under **Custom domains**, associate the hostname with this Pages project. The Pages bundle routes only API, authentication, and calendar feed requests through Functions. Assets and course content use static delivery.
+Run `python3 scripts/pages-bundle.py` from this directory using an installed Wrangler. Upload the generated `.pages-build/learn-anything-pages.zip` to a Pages direct-upload deployment. Verify that the upload list includes **index.html** and **_worker.js**. Bind the D1 database to **DB**, execute the three SQL migrations in its D1 console, and put the OAuth and AI settings in the production environment. Deploy the bundle again after changing Pages bindings or variables. Under **Custom domains**, associate the hostname with this Pages project. The Pages bundle routes only API, authentication, and calendar feed requests through Functions. Assets and course content use static delivery.
 
 ### Additional sign-in choices
 

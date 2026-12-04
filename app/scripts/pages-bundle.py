@@ -10,7 +10,7 @@ build = root / ".pages-build"
 build.mkdir(exist_ok=True)
 subprocess.run(["wrangler", "deploy", "--dry-run", "--config", "wrangler.template.json",
                 "--outdir", str(build / "worker")], check=True, cwd=root)
-bundle = build / "numerical-studio-pages.zip"
+bundle = build / "learn-anything-pages.zip"
 with zipfile.ZipFile(bundle, "w", zipfile.ZIP_DEFLATED) as archive:
     for file in sorted((root / "public").rglob("*")):
         if file.is_file() and not any(part.startswith(".") for part in file.relative_to(root / "public").parts):
@@ -21,7 +21,7 @@ with zipfile.ZipFile(bundle, "w", zipfile.ZIP_DEFLATED) as archive:
     with zipfile.ZipFile(source, "w", zipfile.ZIP_DEFLATED) as source_zip:
         for name in filter(None, tracked):
             source_zip.write(root.parent / name, "learn-anything/" + name)
-    archive.writestr("numerical-studio-source.zip", source.getvalue())
+    archive.writestr("learn-anything-source.zip", source.getvalue())
     archive.write(build / "worker/worker.js", "_worker.js")
     archive.writestr("_routes.json", json.dumps({"version":1,"include":["/api/*","/auth/*","/cal/*"],"exclude":[]}))
 print(bundle)

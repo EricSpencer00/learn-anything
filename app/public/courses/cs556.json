@@ -646,6 +646,6 @@
     "explorer": true,
     "companion": true,
     "drill": true,
-    "illustration": 2
+    "illustration": true
   }
 }

@@ -800,6 +800,6 @@
     "explorer": true,
     "companion": true,
     "drill": true,
-    "illustration": 0
+    "illustration": true
   }
 }
