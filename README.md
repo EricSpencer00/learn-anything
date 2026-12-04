@@ -17,7 +17,7 @@ node --env-file-if-exists=.env server.mjs
 
 Give the [course authoring prompt](skills/make-course/SKILL.md) and a topic to a coding agent or chat assistant. It can build a course from sources, examples, practice questions, and teach-back rubrics. Import its JSON in Workshop, or [submit a course](docs/CONTRIBUTING.md) for everyone to use. Courses can add coding labs, simulations, and supplementary readings when they fit the subject.
 
-The initial catalog contains four individual courses: Numerical Analysis, Numerical Methods for PDEs, Iterative & Multigrid Methods, and High-Performance Parallel Computing.
+History and digital logic workshops demonstrate source analysis, writing, and circuit construction. Each lesson can also open a LaTeX editor with a typeset preview. The four original pilot courses are Numerical Analysis, Numerical Methods for PDEs, Iterative & Multigrid Methods, and High-Performance Parallel Computing.
 
 ## Host your own
 

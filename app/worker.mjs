@@ -115,9 +115,9 @@ async function handle(req, env) {
   }
   if (p === "/api/exam/start") {
     const variant = [
-      "Give a specific counterexample to a tempting shortcut.",
-      "Change one assumption and predict what breaks.",
-      "Describe an experiment that could disprove your claim.",
+      "Give an example that distinguishes your explanation from a plausible alternative.",
+      "Identify one assumption and explain how it affects your answer.",
+      "What evidence would lead you to revise your answer?",
     ][crypto.getRandomValues(new Uint8Array(1))[0] % 3];
     const exam = {
       id: crypto.randomUUID(),

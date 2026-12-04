@@ -1,5 +1,6 @@
 {
   "id": "cs450",
+  "subject": "Mathematics",
   "title": "Numerical Analysis",
   "code": "CS 450",
   "summary": "Design and verify numerical algorithms for linear algebra, nonlinear problems, approximation, integration, and differential equations. An original mastery companion to Illinois CS 450, with an optional Fourier supplement and a capstone on a calibrated diffusion model.",
@@ -17,6 +18,7 @@
     {
       "id": "error-floating-point",
       "title": "Conditioning, error, and floating point",
+      "workspace": "latex",
       "minutes": 45,
       "objectives": [
         "Separate input sensitivity from rounding and truncation error.",
@@ -81,6 +83,7 @@
     {
       "id": "linear-systems",
       "title": "LU, pivoting, and residuals",
+      "workspace": "latex",
       "minutes": 55,
       "objectives": [
         "Perform Gaussian elimination with partial pivoting.",
@@ -169,6 +172,7 @@
     {
       "id": "least-squares",
       "title": "Least squares, QR, and numerical rank",
+      "workspace": "latex",
       "minutes": 55,
       "objectives": [
         "Derive the residual orthogonality condition.",
@@ -190,6 +194,7 @@
     {
       "id": "eigenproblems",
       "title": "Eigenvalues, eigenvectors, and spectral iteration",
+      "workspace": "latex",
       "minutes": 50,
       "objectives": [
         "Predict convergence of power and shifted inverse iteration.",
@@ -275,6 +280,7 @@
     {
       "id": "nonlinear-equations",
       "title": "Brackets, Newton steps, and nonlinear systems",
+      "workspace": "latex",
       "minutes": 50,
       "objectives": [
         "Use bisection to preserve existence of a root.",
@@ -339,6 +345,7 @@
     {
       "id": "optimization",
       "title": "Optimization, curvature, and scaling",
+      "workspace": "latex",
       "minutes": 50,
       "objectives": [
         "Classify stationary points using curvature.",
@@ -360,6 +367,7 @@
     {
       "id": "interpolation",
       "title": "Interpolation, splines, and node placement",
+      "workspace": "latex",
       "minutes": 50,
       "objectives": [
         "Construct an interpolant in barycentric form.",
@@ -446,6 +454,7 @@
     {
       "id": "differentiation",
       "title": "Finite differences and noise amplification",
+      "workspace": "latex",
       "minutes": 45,
       "objectives": [
         "Use Taylor expansions to derive finite difference formulas.",
@@ -467,6 +476,7 @@
     {
       "id": "quadrature",
       "title": "Quadrature, refinement, and error estimates",
+      "workspace": "latex",
       "minutes": 45,
       "objectives": [
         "Compute composite trapezoid and Simpson approximations.",
@@ -540,6 +550,7 @@
     {
       "id": "initial-value",
       "title": "Initial value problems and stiffness",
+      "workspace": "latex",
       "minutes": 55,
       "objectives": [
         "Derive Euler and midpoint updates for y′=f(t,y).",
@@ -604,6 +615,7 @@
     {
       "id": "boundary-value",
       "title": "Boundary value problems and banded solves",
+      "workspace": "latex",
       "minutes": 50,
       "objectives": [
         "Discretize a two-point boundary value problem.",
@@ -625,6 +637,7 @@
     {
       "id": "partial-differential",
       "title": "Diffusion, sparse operators, and stability",
+      "workspace": "latex",
       "minutes": 60,
       "objectives": [
         "Derive a semidiscrete heat equation from a spatial stencil.",
@@ -703,6 +716,7 @@
     {
       "id": "fourier-supplement",
       "title": "Fourier supplement: FFT and spectral checks",
+      "workspace": "latex",
       "minutes": 45,
       "objectives": [
         "Interpret DFT coefficients and grid frequencies.",
@@ -724,6 +738,7 @@
     {
       "id": "diffusion-capstone",
       "title": "Capstone: calibrate and verify a diffusion model",
+      "workspace": "latex",
       "minutes": 85,
       "objectives": [
         "Estimate diffusivity from multiple noisy observations.",

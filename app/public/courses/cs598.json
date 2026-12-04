@@ -1,5 +1,6 @@
 {
   "id": "cs598",
+  "subject": "Computer science",
   "title": "High-Performance Parallel Computing",
   "code": "CS 598 PA",
   "summary": "Design and evaluate distributed-memory algorithms for scientific computing. Move from cache and SIMD to MPI communication, scalable linear solvers, FFTs, parallel routing, and an evidence-driven C/MPI capstone. The browser labs check models and local algorithm invariants.",

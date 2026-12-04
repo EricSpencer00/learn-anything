@@ -1,3 +1,8 @@
+import { workspaceNames } from "./workspaces.js";
+export function validWorkspace(m) {
+  return (m.workspace === undefined || Object.hasOwn(workspaceNames, m.workspace)) &&
+    (m.logicTarget === undefined || (typeof m.logicTarget === "string" && /^[01]{4}$/.test(m.logicTarget)));
+}
 export function validateDraft(data) {
   const slug = (s) => typeof s === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(s);
   const strings = (a) =>
@@ -12,6 +17,7 @@ export function validateDraft(data) {
     new Set(data.modules.map((m) => m.id)).size !== data.modules.length
   ) throw Error("Give each lesson a unique ID.");
   for (const m of data.modules) {
+    if (!validWorkspace(m)) throw Error("Invalid workspace or logic target in " + m.id);
     if (
       !slug(m.id) || !Number.isInteger(m.minutes) || m.minutes <= 0 ||
       !strings([m.title, m.reading, m.example, m.question, m.answer, m.teach]) || !strings(m.rubric) ||

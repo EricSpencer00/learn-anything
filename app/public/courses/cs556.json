@@ -1,5 +1,6 @@
 {
   "id": "cs556",
+  "subject": "Mathematics",
   "title": "Iterative & Multigrid Methods",
   "code": "CS 556",
   "summary": "Build and diagnose solvers for large sparse linear systems. Work from residuals and Krylov methods through geometric and algebraic multigrid, then design a reproducible scaling experiment. This original supplement follows the University of Illinois CS 556 topic sequence.",
@@ -17,6 +18,7 @@
     {
       "id": "sparse-residuals",
       "title": "Sparse operators, residuals, and error",
+      "workspace": "latex",
       "minutes": 48,
       "objectives": [
         "Apply a three-point stencil with Dirichlet boundaries",
@@ -91,6 +93,7 @@
     {
       "id": "stationary",
       "title": "Stationary iterations and spectral radii",
+      "workspace": "latex",
       "minutes": 53,
       "objectives": [
         "Derive an error-propagation matrix from a splitting",
@@ -112,6 +115,7 @@
     {
       "id": "projection",
       "title": "Projection methods and steepest descent",
+      "workspace": "latex",
       "minutes": 52,
       "objectives": [
         "Derive a reduced system from trial and test spaces",
@@ -133,6 +137,7 @@
     {
       "id": "cg",
       "title": "Conjugate gradients and polynomial convergence",
+      "workspace": "latex",
       "minutes": 60,
       "objectives": [
         "Apply a CG iteration and verify conjugacy",
@@ -233,6 +238,7 @@
     {
       "id": "gmres",
       "title": "Arnoldi, GMRES, and restarting",
+      "workspace": "latex",
       "minutes": 65,
       "objectives": [
         "Build an Arnoldi relation and identify its rectangular least-squares problem",
@@ -254,6 +260,7 @@
     {
       "id": "preconditioning",
       "title": "Preconditioning, PCG, and incomplete factors",
+      "workspace": "latex",
       "minutes": 62,
       "objectives": [
         "Identify the operator and residual produced by left and right preconditioning",
@@ -275,6 +282,7 @@
     {
       "id": "schwarz",
       "title": "Overlapping Schwarz and coarse spaces",
+      "workspace": "latex",
       "minutes": 55,
       "objectives": [
         "Form and apply local restrictions and subdomain solves",
@@ -296,6 +304,7 @@
     {
       "id": "smoothing",
       "title": "Smoothing and the Poisson spectrum",
+      "workspace": "latex",
       "minutes": 55,
       "objectives": [
         "Derive the sine-mode amplification factors for weighted Jacobi",
@@ -360,6 +369,7 @@
     {
       "id": "two-grid",
       "title": "Galerkin correction and the two-grid method",
+      "workspace": "latex",
       "minutes": 66,
       "objectives": [
         "Build interpolation, restriction, and a Galerkin coarse operator",
@@ -428,6 +438,7 @@
     {
       "id": "v-cycle",
       "title": "V-cycles, transfer scaling, and work",
+      "workspace": "latex",
       "minutes": 70,
       "objectives": [
         "Implement recursive correction on nested Dirichlet grids",
@@ -512,6 +523,7 @@
     {
       "id": "anisotropy",
       "title": "Anisotropy, line relaxation, and semicoarsening",
+      "workspace": "latex",
       "minutes": 59,
       "objectives": [
         "Identify a high-frequency mode that survives point relaxation",
@@ -533,6 +545,7 @@
     {
       "id": "amg",
       "title": "AMG strength, aggregation, and near-nullspaces",
+      "workspace": "latex",
       "minutes": 70,
       "objectives": [
         "Construct a strength graph and candidate coarse basis",
@@ -622,6 +635,7 @@
     {
       "id": "capstone",
       "title": "Capstone: measure mesh-independent convergence",
+      "workspace": "latex",
       "minutes": 165,
       "objectives": [
         "Design a reproducible comparison of CG and multigrid-preconditioned CG",

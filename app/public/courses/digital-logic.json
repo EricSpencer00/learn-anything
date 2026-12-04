@@ -1,0 +1,57 @@
+{
+  "id": "digital-logic",
+  "subject": "Engineering",
+  "title": "Digital logic lab",
+  "code": "ENG Studio",
+  "summary": "Build combinational circuits and test them against every two-input case.",
+  "sources": [
+    {
+      "title": "Nand2Tetris \u00b7 Project 1: Boolean Logic",
+      "url": "https://www.nand2tetris.org/project01"
+    }
+  ],
+  "modules": [
+    {
+      "id": "interlock",
+      "title": "Design an interlock",
+      "workspace": "logic",
+      "minutes": 20,
+      "objectives": [
+        "Translate a two-condition rule into a circuit."
+      ],
+      "reading": "In a two-input combinational circuit, the output depends on the current pair of bits. Enumerate 00, 01, 10, and 11 before choosing gates. A single passing example cannot distinguish AND from OR when both inputs are high.",
+      "example": "An indicator should light when power A is on and inhibit B is off. For A=1, B=1, the inhibit must win and the output is 0.",
+      "question": "Build an indicator for power A AND NOT inhibit B. Compare all four rows.",
+      "answer": "Create NOT with input B, then AND with inputs A and the NOT output. Only row 10 produces 1.",
+      "teach": "Which row distinguishes this design from simply wiring A to the light?",
+      "rubric": [
+        "Explains inversion of inhibit",
+        "Identifies row 11",
+        "Accounts for the other three rows"
+      ],
+      "source": "Nand2Tetris \u00b7 Project 1: Boolean Logic",
+      "logicTarget": "0010"
+    },
+    {
+      "id": "exclusive",
+      "title": "Detect disagreement",
+      "workspace": "logic",
+      "minutes": 20,
+      "objectives": [
+        "Design two equivalent disagreement detectors."
+      ],
+      "reading": "An exclusive OR reports a mismatch. It can be built from inclusive OR, AND, and inversion by accepting at least one high input while excluding the both-high case.",
+      "example": "Two switches at 0 and 1 disagree. At 1 and 1 they agree even though both switches are active.",
+      "question": "Build a disagreement detector without using XOR. Check its table. Then compare with a single XOR gate.",
+      "answer": "Form A OR B, form A AND B, invert the AND output, and AND it with the OR output. The four outputs are 0,1,1,0.",
+      "teach": "Explain why an ordinary OR fails as a disagreement detector.",
+      "rubric": [
+        "Describes both-high counterexample",
+        "Derives an equivalent circuit",
+        "Checks all four rows"
+      ],
+      "source": "Nand2Tetris \u00b7 Project 1: Boolean Logic",
+      "logicTarget": "0110"
+    }
+  ]
+}

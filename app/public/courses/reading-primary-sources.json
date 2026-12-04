@@ -1,0 +1,55 @@
+{
+  "id": "reading-primary-sources",
+  "subject": "History",
+  "title": "Reading primary sources",
+  "code": "HIST Studio",
+  "summary": "A two-lesson workshop on separating observation from inference and weighing conflicting accounts.",
+  "sources": [
+    {
+      "title": "Library of Congress \u00b7 Primary Source Analysis Tool",
+      "url": "https://www.loc.gov/programs/teachers/getting-started-with-primary-sources/guides/"
+    }
+  ],
+  "modules": [
+    {
+      "id": "observation",
+      "title": "What can the document establish?",
+      "workspace": "evidence",
+      "minutes": 20,
+      "objectives": [
+        "Support an inference with a precise observation."
+      ],
+      "reading": "A document records an act by someone in a particular setting. Start by recording exactly what it says. Then ask who made it, for whom, and what would have had to happen for the statement to be true.",
+      "example": "Invented practice document: a notice dated May 1 reads \u201cThe reading room will open Sundays beginning May 10.\u201d The date establishes when the notice says the change should begin. It does not establish that anyone entered on May 10.",
+      "question": "Enter the notice as your source. Record a quotation, one supported claim, and the evidence you would seek to learn whether Sunday hours actually began.",
+      "answer": "The notice announces scheduled Sunday access. A dated staff log or visitor ledger from May 10 could show whether the room opened. A second copy of the same notice would still only document the announcement.",
+      "teach": "Explain why an announcement and a record of attendance answer different questions.",
+      "rubric": [
+        "Quotes the notice accurately",
+        "Limits the claim to an announced plan",
+        "Names a record that could test implementation"
+      ],
+      "source": "Library of Congress \u00b7 Primary Source Analysis Tool"
+    },
+    {
+      "id": "conflicting-accounts",
+      "title": "Write a qualified historical claim",
+      "workspace": "writing",
+      "minutes": 20,
+      "objectives": [
+        "Reconcile two accounts without erasing disagreement."
+      ],
+      "reading": "Two records may describe different times, places, or meanings of a word. Write the narrowest claim both support, then identify precisely where the evidence diverges.",
+      "example": "Invented records: a caretaker notes \u201cdoors unlocked at nine\u201d; a patron writes \u201cturned away at ten; repairs.\u201d Unlocking the building and admitting readers are different events.",
+      "question": "Write a three-sentence exhibit label using both records. Identify a question a third source could settle.",
+      "answer": "The caretaker recorded unlocking the doors at nine. A patron reported being turned away at ten during repairs. A register of readers, with arrival times, could show whether anyone used the reading room that morning.",
+      "teach": "Explain to a museum visitor why quoting both sources improves the label.",
+      "rubric": [
+        "Attributes each claim",
+        "Distinguishes access to the building from service",
+        "States a testable remaining question"
+      ],
+      "source": "Library of Congress \u00b7 Primary Source Analysis Tool"
+    }
+  ]
+}

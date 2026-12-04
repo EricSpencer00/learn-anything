@@ -1,5 +1,6 @@
 {
   "id": "cs555",
+  "subject": "Mathematics",
   "title": "Numerical Methods for PDEs",
   "code": "CS 555",
   "summary": "Analyze stability, conservation, and convergence in finite differences, finite volumes, and finite elements. Design independent verification experiments that connect the PDE, the discretization, and the solver.",
@@ -17,6 +18,7 @@
     {
       "id": "poisson-stencils",
       "title": "Elliptic problems and finite differences",
+      "workspace": "latex",
       "minutes": 60,
       "objectives": [
         "Choose boundary and initial data for elliptic, parabolic, and hyperbolic model equations.",
@@ -72,6 +74,7 @@
     {
       "id": "tensor-products",
       "title": "Tensor products, eigenmodes, and computational cost",
+      "workspace": "latex",
       "minutes": 65,
       "objectives": [
         "Diagonalize the Dirichlet second difference using discrete sine modes.",
@@ -133,6 +136,7 @@
     {
       "id": "heat-time",
       "title": "Stiff time integration for diffusion",
+      "workspace": "latex",
       "minutes": 65,
       "objectives": [
         "Apply stability functions to method-of-lines eigenvalues.",
@@ -189,6 +193,7 @@
     {
       "id": "split-diffusion",
       "title": "Multidimensional diffusion and ADI",
+      "workspace": "latex",
       "minutes": 55,
       "objectives": [
         "Derive an explicit diffusion limit on anisotropic grids.",
@@ -210,6 +215,7 @@
     {
       "id": "advection-modes",
       "title": "Advection, CFL, and modified equations",
+      "workspace": "latex",
       "minutes": 70,
       "objectives": [
         "Compute von Neumann amplification for centered and upwind schemes.",
@@ -284,6 +290,7 @@
     {
       "id": "finite-volume",
       "title": "Conservation, Godunov fluxes, and shock speeds",
+      "workspace": "latex",
       "minutes": 75,
       "objectives": [
         "Derive a finite-volume update from integral conservation.",
@@ -354,6 +361,7 @@
     {
       "id": "limited-reconstruction",
       "title": "Slope limiting and WENO reconstruction",
+      "workspace": "latex",
       "minutes": 70,
       "objectives": [
         "Reconstruct interface states from cell averages.",
@@ -414,6 +422,7 @@
     {
       "id": "weak-forms",
       "title": "Weak formulations and Galerkin error",
+      "workspace": "latex",
       "minutes": 70,
       "objectives": [
         "Derive the weak form with mixed essential and natural boundary conditions.",
@@ -435,6 +444,7 @@
     {
       "id": "fem-assembly",
       "title": "Assembling one-dimensional finite elements",
+      "workspace": "latex",
       "minutes": 75,
       "objectives": [
         "Compute local stiffness, mass, and load entries for linear elements.",
@@ -511,6 +521,7 @@
     {
       "id": "fem-in-2d",
       "title": "Triangles, tensor elements, and diffusion geometry",
+      "workspace": "latex",
       "minutes": 75,
       "objectives": [
         "Transform gradients using the inverse-transpose Jacobian.",
@@ -583,6 +594,7 @@
     {
       "id": "mixed-stokes",
       "title": "Mixed finite elements for incompressible Stokes flow",
+      "workspace": "latex",
       "minutes": 75,
       "objectives": [
         "Derive the velocity-pressure saddle-point system.",
@@ -604,6 +616,7 @@
     {
       "id": "solvers-verification",
       "title": "Linear solvers, residuals, and convergence studies",
+      "workspace": "latex",
       "minutes": 70,
       "objectives": [
         "Choose a solver that matches the discrete operator.",
@@ -625,6 +638,7 @@
     {
       "id": "verification-capstone",
       "title": "Capstone — verify a transient diffusion solver",
+      "workspace": "latex",
       "minutes": 150,
       "objectives": [
         "Implement and compare finite differences and P₁ finite elements.",

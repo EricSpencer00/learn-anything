@@ -1,3 +1,4 @@
+import { validWorkspace } from "../public/workshop.js";
 import { readFile, readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { Script, createContext } from 'node:vm';
@@ -99,6 +100,7 @@ function validateCourse(course, file) {
     for (const key of ['title', 'reading', 'example', 'question', 'answer', 'teach']) validateText(module[key], `${at}.${key}`);
     for (const key of ['objectives', 'rubric']) validateList(module[key], `${at}.${key}`);
     check(sources.has(module.source), `${at}.source`, 'must match a declared source title or URL');
+    check(validWorkspace(module), at, "invalid workspace or logic target");
     if (module.lab !== undefined) validateLab(module.lab, `${at}.lab`);
   });
 }

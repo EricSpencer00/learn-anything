@@ -30,14 +30,14 @@ expected-value derivation in a short note outside the JSON. State any
 assumptions that affect the result, including valid inputs and units.
 
 Return a JSON object in a fenced block with these fields:
-  id (lowercase kebab-case and matches filename), title, code, summary,
+  id (lowercase kebab-case and matches filename), title, code, subject (a broad discipline), summary,
   sources (array of {title, url}, using public HTTPS URLs),
   modules (array of module objects).
 
 Each module has id (unique lowercase kebab-case), title, minutes (positive
 integer), objectives (list of strings), reading, example, question, answer,
 teach (teach-back prompt), rubric (list of observable criteria), source
-(exact title or URL from sources), and optionally lab.
+(exact title or URL from sources), and optionally lab. Set workspace to writing, evidence, latex, or logic to select the starting tool. Learners can switch tools. A two-input logic exercise may set logicTarget to four binary digits ordered by AB = 00, 01, 10, 11.
 
 Each lab has prompt, starter, tests, and solution. Starter and solution are
 JavaScript strings declaring function solve(...). Use pure and deterministic

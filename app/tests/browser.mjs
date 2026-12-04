@@ -111,7 +111,10 @@ test('Academy browser workflows', async t => {
       await heading(page, 'Learn Anything');
       await page.getByRole('link', {name: 'Library', exact: true}).click();
       await heading(page, 'Browse courses');
-      assert.equal(await page.locator('.card').count(), 4);
+      assert.equal(await page.locator('.card').count(), 6);
+      await page.getByLabel('Subject', {exact:true}).selectOption('History');
+      assert.equal(await page.locator('.card').count(), 1);
+      await page.getByLabel('Subject', {exact:true}).selectOption('');
 
       const search = page.getByRole('searchbox', {name: 'Find a course or lesson'});
       await search.fill('zebra-matrix-unknown');
@@ -200,6 +203,36 @@ test('Academy browser workflows', async t => {
     } finally {
       await context.close();
     }
+  });
+
+  await t.test('workspace selection, circuit simulation, typesetting, and saved evidence', async workflow => {
+    const {context,page,errors} = await fixture(workflow,{width:390,height:844});
+    try {
+      await page.goto(origin + '/#lesson/digital-logic/interlock');
+      await page.getByRole('button',{name:'Workspace',exact:true}).click();
+      const add = page.getByRole('button',{name:'Add gate'});
+      await add.click();
+      let gate = page.getByRole('group',{name:'G1',exact:true});
+      await gate.getByLabel('Gate',{exact:true}).selectOption('NOT');
+      await gate.getByLabel('Input 1').selectOption('B');
+      await add.click();
+      gate = page.getByRole('group',{name:'G2',exact:true});
+      await gate.getByLabel('Input 2').selectOption('A');
+      await page.getByText('4 of 4 input combinations match the target.').waitFor();
+      const picker = page.getByLabel('Workspace',{exact:true});
+      await picker.selectOption('latex');
+      await page.getByLabel('Equation source').fill(String.raw`\frac{1}{2}`);
+      await page.locator('math mfrac').waitFor({state:'attached'});
+      await picker.selectOption('evidence');
+      await page.getByLabel('Interpretation and limits').fill('The notice establishes an intention.');
+      await page.reload();
+      assert.equal(await page.getByLabel('Interpretation and limits').inputValue(),'The notice establishes an intention.');
+      await picker.selectOption('logic');
+      await page.getByText('4 of 4 input combinations match the target.').waitFor();
+      await page.getByRole('button',{name:'Remove last gate'}).click();
+      await page.getByText('3 of 4 input combinations match the target.').waitFor();
+      assert.deepEqual(errors,[]);
+    } finally { await context.close(); }
   });
 
   await t.test('signed-in draft, persisted plan, and calendar feed', async workflow => {

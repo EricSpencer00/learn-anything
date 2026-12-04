@@ -1,3 +1,4 @@
+import { mountWorkspace } from "./workspaces.js";
 import { mountDrill } from "./adaptive.js";
 import { loadAuthorPrompt, validateDraft } from "./workshop.js";
 import { renderCompanion } from "./companion.js";
@@ -91,16 +92,14 @@ function courseVisual(c, dark = false) {
     ? '<img alt="" style="width:100%;height:100%;object-fit:contain" src="/courses/' + c.id + '/cover' + (dark ? '-dark' : '') + '.svg">'  : "";
 }
 function card(c) {
-  return `<a class="card" href="#course/${c.id}"><div class="tile-plot">${
-    courseVisual(c)
-  }</div><div><div class="eyebrow">${esc(c.code)}</div><h3>${
+  return `<a class="card" href="#course/${c.id}">${c.activities?.illustration ? '<div class="tile-plot">' + courseVisual(c) + "</div>" : ""}<div><div class="eyebrow">${esc(c.subject || c.code)}</div><h3>${
     esc(c.title)
   }</h3><span class="meta">${c.modules.length} lessons · ${
     Math.round(c.modules.reduce((n, m) => n + m.minutes, 0) / 60)
   } hours</span></div></a>`;
 }
-function cards() {
-  return `<div class="cards">${courses.map(card).join("")}</div>`;
+function cards(items = courses) {
+  return `<div class="cards">${items.map(card).join("")}</div>`;
 }
 function next() {
   const saved = localStorage.getItem(local() + "last") ||
@@ -123,7 +122,7 @@ function desk() {
     esc(m.objectives[0])
   }</p><div class="actions"><a class="button" href="${link(c, m)}">${
     draft(c, m).version || localStorage.getItem(local() + "last") ? "Resume lesson" : "Start lesson"
-  }</a><span class="meta">Start with a 10-minute worked example</span></div></div><div class="visual">${
+  }</a><span class="meta">${m.minutes} min lesson</span></div></div><div class="visual">${
     courseVisual(c, true)
   }</div></div>${
     section("Your course library", '<a href="#catalog">Explore courses</a>')
@@ -148,13 +147,17 @@ function reviews() {
 }
 function catalog() {
   app.innerHTML =
-    '<div class="eyebrow">Course library</div><h1>Browse courses</h1><p class="subtitle">Study a complete sequence or jump directly to the topic you need.</p><label for="search">Find a course or lesson</label><input id="search" type="search" placeholder="Search by subject, course, or skill"><div id="hits"></div>';
+    '<div class="eyebrow">Course library</div><h1>Browse courses</h1><p class="subtitle">Study a complete sequence or jump directly to the topic you need.</p><label for="search">Find a course or lesson</label><input id="search" type="search" placeholder="Search by subject, course, or skill"><label for="subject">Subject</label><select id="subject"><option value="">All subjects</option></select><div id="hits"></div>';
+  const subjects = $("#subject");
+  for (const value of [...new Set(courses.map(c => c.subject).filter(Boolean))].sort()) subjects.add(new Option(value,value));
+  subjects.onchange = show;
   function show() {
+    const pool = courses.filter(c => !subjects.value || c.subject === subjects.value);
     const q = $("#search").value.toLowerCase().trim();
     $("#hits").innerHTML = q
-      ? courses.map((c) => {
+      ? pool.map((c) => {
         const ms = c.modules.filter((m) =>
-          [m.title, ...m.objectives, c.code, c.title].join(" ").toLowerCase().includes(q)
+          [m.title, ...m.objectives, c.code, c.subject, c.title].join(" ").toLowerCase().includes(q)
         );
         return ms.length
           ? `<div class="panel"><h2>${esc(c.title)}</h2>${
@@ -162,7 +165,7 @@ function catalog() {
           }</div>`
           : "";
       }).join("") || "<p>No matching lessons.</p>"
-      : section("Courses") + cards();
+      : section("Courses") + cards(pool);
   }
   $("#search").oninput = show;
   show();
@@ -212,6 +215,7 @@ function lesson(c, m, requested) {
   const tabs = [
     "Study",
     "Practice",
+    "Workspace",
     ...(m.lab ? ["Code lab"] : []),
     ...(published.has(c.id) ? ["Teach back"] : []),
     ...(published.has(c.id) && m.lab ? ["Submit repo"] : []),
@@ -227,6 +231,7 @@ function lesson(c, m, requested) {
     $("#tabs").querySelectorAll("button").forEach((b) => b.onclick = () => stage(b.dataset.tab));
     const s = $("#stage");
     const source = c.sources.find((x) => x.url === m.source || x.title === m.source) || c.sources[0];
+    if (active === "Workspace") mountWorkspace(s, m, d.data.workspace, value => save(c, m, {workspace:value}));
     if (active === "Study") {
       s.innerHTML = `<div class="panel"><h2>What you’ll learn</h2><ul>${
         m.objectives.map((o) => "<li>" + esc(o) + "</li>").join("")
