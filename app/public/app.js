@@ -503,6 +503,12 @@ function identity() {
 async function workshop() {
   app.innerHTML =
     '<div class="eyebrow">Course workshop</div><h1>Bring your own course</h1><p class="subtitle">Give the authoring prompt and a subject to your chat or coding agent. Import the resulting course to study a private draft on this device.</p><div class="panel"><details><summary>Course authoring prompt</summary><textarea id="prompt" readonly></textarea></details><label for="file">Open a course JSON file</label><input type="file" accept=".json,application/json" id="file"><label for="draftjson">Or paste course JSON</label><textarea id="draftjson"></textarea><button id="import">Preview course</button></div>';
+  const library = document.createElement("section");
+  library.innerHTML = "<h2>Learning tools</h2><div id='tool-library'></div>";
+  app.append(library);
+  const key = local() + "tool-library";
+  mountWorkspace($("#tool-library"), {workspace:"fractions", question:""}, JSON.parse(localStorage.getItem(key) || "{}"),
+    draft => localStorage.setItem(key,JSON.stringify(draft)));
   const prompt = await loadAuthorPrompt();
   if (!$("#prompt")) return;
   $("#prompt").value = prompt;

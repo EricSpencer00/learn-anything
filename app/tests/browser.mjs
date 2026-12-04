@@ -235,6 +235,31 @@ test('Academy browser workflows', async t => {
     } finally { await context.close(); }
   });
 
+  await t.test('Workshop tools give feedback and restore practice', async workflow => {
+    const {page,context,errors} = await fixture(workflow,{width:390,height:844});
+    try {
+      await page.goto(origin + '/#workshop');
+      const picker = page.getByLabel('Workspace',{exact:true});
+      await page.getByText('1/2 = 2/4',{exact:true}).waitFor();
+      await page.getByLabel('First shaded').fill('2');
+      await page.getByText('2/2 > 2/4',{exact:true}).waitFor();
+      await picker.selectOption('inheritance');
+      await page.getByLabel('Parent 2').selectOption('yy');
+      await page.getByText('Expected yellow: 50%. Expected green: 50%.').waitFor();
+      await picker.selectOption('statistics');
+      await page.getByLabel('Observations, separated by spaces or commas').fill('1 2 3 10');
+      await page.getByText(/Mean 4 · Median 2.5/).waitFor();
+      await picker.selectOption('palette');
+      await page.getByLabel('Red',{exact:true}).fill('255');
+      await page.getByText(/#FF6060/).waitFor();
+      await picker.selectOption('rhythm');
+      await page.getByRole('button',{name:'1 and',exact:true}).click();
+      await page.reload();
+      assert.equal(await page.getByRole('button',{name:'1 and',exact:true}).getAttribute('aria-pressed'),'true');
+      assert.deepEqual(errors,[]);
+    } finally { await context.close(); }
+  });
+
   await t.test('signed-in draft, persisted plan, and calendar feed', async workflow => {
     const {context, page, errors} = await fixture(workflow, {width: 1200, height: 860});
     try {

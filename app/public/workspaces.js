@@ -1,4 +1,5 @@
-export const workspaceNames = {writing: "Writing desk", evidence: "Evidence notebook", latex: "LaTeX editor", logic: "Logic board"};
+import { learningTools } from "./learning-tools.js";
+export const workspaceNames = {writing: "Writing desk", evidence: "Evidence notebook", latex: "LaTeX editor", logic: "Logic board", ...Object.fromEntries(Object.entries(learningTools).map(([key,tool]) => [key,tool.label]))};
 const gates = {
   AND: (a, b) => a && b, OR: (a, b) => a || b, XOR: (a, b) => a !== b,
   NAND: (a, b) => !(a && b), NOR: (a, b) => !(a || b), NOT: a => !a,
@@ -108,7 +109,9 @@ export function mountWorkspace(parent, lesson, record, save) {
   function show(mode) {
     stage.replaceChildren();
     stage.append(element("h3",workspaceNames[mode]));
-    if (mode === "logic") {
+    if (Object.hasOwn(learningTools,mode)) {
+      learningTools[mode].mount(stage, {...data[mode]}, value => write(mode,value));
+    } else if (mode === "logic") {
       stage.append(element("p","Connect A, B, or an earlier gate to each input. The table shows every signal for all four input combinations."));
       const canvas = element("div"); stage.append(canvas);
       board(canvas, data.logic, lesson.logicTarget, value => write("logic", value));
