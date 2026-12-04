@@ -1,0 +1,11 @@
+<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; worker-src blob:; connect-src 'none'"><script>
+addEventListener('message',event=>{
+ if(event.source!==parent || !event.ports[0])return;
+ const port=event.ports[0],{code,cases}=event.data;
+ const source='onmessage=e=>{try{const solve=new Function(e.data.code+"\\n;return solve")(); const values=e.data.cases.map(args=>{try{const v=solve(...args);return typeof v==="number"&&Number.isFinite(v)?v:null}catch{return null}});postMessage(values)}catch{postMessage(null)}}';
+ const url=URL.createObjectURL(new Blob([source],{type:'text/javascript'})); const worker=new Worker(url);
+ const end=x=>{worker.terminate();URL.revokeObjectURL(url);port.postMessage(x);port.close()};
+ const timer=setTimeout(()=>end({error:'Time limit reached.'}),1800);
+ worker.onmessage=e=>{clearTimeout(timer);end({values:e.data})};worker.onerror=()=>{clearTimeout(timer);end({error:'Could not run this snippet.'})};worker.postMessage({code,cases});
+});
+</script>

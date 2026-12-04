@@ -1,0 +1,11 @@
+{
+  "name": "numerical-studio",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.mjs",
+    "check": "node scripts/validate.mjs",
+    "review": "node scripts/validate.mjs --review-trusted",
+    "deploy": "node scripts/cloudflare.mjs"
+  }
+}

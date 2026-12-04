@@ -1,0 +1,13 @@
+.data/
+.dev.vars
+.env
+.env.*
+!.env.example
+.wrangler/
+wrangler.json
+node_modules/
+
+__pycache__/
+*.pyc
+
+.pages-build/

@@ -1,0 +1,633 @@
+{
+  "id": "cs598",
+  "title": "High-Performance Parallel Computing",
+  "code": "CS 598 PA",
+  "summary": "Design and evaluate distributed-memory algorithms for scientific computing. Move from cache and SIMD to MPI communication, scalable linear solvers, FFTs, parallel routing, and an evidence-driven C/MPI capstone. The browser labs check models and local algorithm invariants.",
+  "sources": [
+    {
+      "title": "Illinois RELATE | Paul Fischer’s Fall 2026 syllabus and lectures",
+      "url": "https://relate.cs.illinois.edu/course/CS598PA/"
+    },
+    {
+      "title": "Illinois Grainger Engineering | CS 598 PA course description",
+      "url": "https://courses.grainger.illinois.edu/CS598PA/fa2026/"
+    }
+  ],
+  "modules": [
+    {
+      "id": "scaling",
+      "title": "Strong scaling, weak scaling, and the efficiency knee",
+      "minutes": 65,
+      "objectives": [
+        "Compute speedup and efficiency from comparable runs",
+        "Locate a strong-scaling knee with a time model",
+        "Design a reproducible weak-scaling experiment"
+      ],
+      "reading": "A strong-scaling study fixes the global problem and examines T₁/Tₚ and Eₚ = T₁/(P Tₚ). Baseline against Tₚ₀ if the full problem cannot run on one rank, and use Eₚ = p₀Tₚ₀/(P Tₚ). Weak scaling fixes work per rank and compares elapsed times, with weak efficiency Tₚ₀/Tₚ under the simple assumption that local work stays constant. A solver study should state whether it holds grid spacing, physical domain, and convergence tolerance fixed, because the iteration count can change even when local work is constant.\n\nModel Tₚ as balanced computation plus nonoverlapped communication and other serial costs. Eₚ = 0.8 implies overhead is at most one quarter of the ideal compute time in the model Tₚ = γW/P + Hₚ. At fixed P, the workload required to reach 80% efficiency is therefore 4PHₚ/γ, provided γ and Hₚ are constant over the range being modeled. Use slowest-rank wall time per run, repeat measurements, and record placement and problem sizes.",
+      "example": "A fixed job takes 960 ms on one rank. With Hₚ = 0.8 log₂P ms for powers of two, 32 ranks take 30 + 4 = 34 ms, so E₃₂ = 960/(32·34) = 88.2%. At 64 ranks, time is 15 + 4.8 = 19.8 ms and efficiency is 75.8%. Thus 32 is the largest tested power of two satisfying the 80% target under this model.",
+      "question": "A baseline simulation takes 2.4 s on 16 ranks. At 128 ranks the same input takes 0.45 s. A second 128-rank run with eight times the grid points takes 2.7 s and uses 20% more iterations, with equal per-iteration compute work per rank. Compute both efficiencies, then estimate the per-iteration ratio and explain what to report.",
+      "answer": "Strong efficiency relative to 16 ranks is 2.4/(8·0.45) = 66.7%. Weak efficiency for the full solve is 2.4/2.7 = 88.9%. The per-iteration time ratio relative to the 16-rank run is (2.7/2.4)/1.2 = 0.9375, so the larger run is 6.25% faster per iteration. Report both time-to-solution and per-iteration data, plus the iteration counts, to distinguish algorithmic convergence from execution costs.",
+      "teach": "Explain why the largest rank count can provide the fastest result even after crossing the chosen efficiency threshold. Draw a small table that makes the trade-off visible.",
+      "rubric": [
+        "Define the baseline and distinguish fixed global from fixed local work.",
+        "Compute efficiencies with units and a consistent denominator.",
+        "Explain changes in convergence separately from per-iteration costs."
+      ],
+      "source": "https://relate.cs.illinois.edu/course/CS598PA/",
+      "lab": {
+        "prompt": "Given serial milliseconds, milliseconds per log₂ rank, and a power-of-two rank limit, return the largest power of two with at least 80% efficiency.",
+        "starter": "function solve(serialMs, latencyMs, limit) {\n  // Implement the requested calculation.\n  return 0;\n}",
+        "tests": [
+          {
+            "args": [
+              960,
+              0.8,
+              128
+            ],
+            "expected": 32
+          },
+          {
+            "args": [
+              16,
+              1,
+              8
+            ],
+            "expected": 2
+          },
+          {
+            "args": [
+              16,
+              0,
+              16
+            ],
+            "expected": 16
+          }
+        ],
+        "solution": "function solve(serialMs, latencyMs, limit) {\n  let best = 1;\n  for (let ranks = 2; ranks <= limit; ranks *= 2) {\n    const ideal = serialMs / ranks;\n    const time = ideal + latencyMs * Math.log2(ranks);\n    if (ideal / time >= 0.8) best = ranks;\n  }\n  return best;\n}"
+      }
+    },
+    {
+      "id": "node",
+      "title": "Single-node pipelines, memory traffic, and BLAS",
+      "minutes": 70,
+      "objectives": [
+        "Diagnose unit-stride access and loop-carried dependencies",
+        "Derive arithmetic intensity at a chosen memory boundary",
+        "Select BLAS kernels and explain when tiling helps"
+      ],
+      "reading": "Pipelining raises throughput by overlapping independent instructions. A scalar recurrence can leave execution slots idle while it waits for a result. With an independent reduction, multiple partial accumulators create independent dependency chains, but reassociation can change floating-point roundoff. SIMD lanes also need suitably laid-out data. In row-major dense storage a row traversal is unit stride. A column traversal can fetch a whole cache line for one element if the other elements are evicted before reuse.\n\nA roofline bound at a given memory boundary is min(peak FLOP/s, sustained byte/s × FLOP/byte). Estimate bytes from the actual algorithm and cache regime, including stores and any read-for-ownership traffic appropriate to that model. A BLAS-1 streaming update reuses little data, a matrix-vector product reuses its vector but streams its matrix, and a blocked matrix-matrix product reuses tiles of both inputs. Compare a measured bandwidth to a streaming microbenchmark and test multiple sizes to locate cache transitions.",
+      "example": "For y := a x + y in doubles, count 2 FLOPs and 24 bytes per element: load x and old y, then write y. With 320 GFLOP/s and 96 GB/s, the intensity is 1/12 FLOP/byte, the ridge point is 10/3 FLOP/byte, and the predicted streaming ceiling is 8 GFLOP/s. A fused multiply-add still counts as two FLOPs.",
+      "question": "Compute C = AB for square n = 192, counting 2n³ FLOPs and ideal traffic of 8·3n² bytes for two inputs and one write of C, with no write allocation. On the example machine, what ceiling follows? Which real cache behavior could invalidate it?",
+      "answer": "The intensity is n/12 = 16 FLOP/byte, giving a bandwidth bound of 1,536 GFLOP/s and a combined ceiling of 320 GFLOP/s. If an unblocked loop repeatedly reloads B after evictions, traffic can exceed 24n² and force a bandwidth-bound run. Pick a block shape so reused panels fit the relevant cache and measure its sustained rate.",
+      "teach": "Compare a scalar sum, four-accumulator sum, and compensated sum. Explain why a bandwidth ceiling can hide improvements in arithmetic throughput and why a numeric tolerance belongs in the comparison.",
+      "rubric": [
+        "Count FLOPs and bytes with stated cache and store assumptions.",
+        "Use consistent bandwidth and compute units.",
+        "Connect a layout or loop change to both correctness and measured behavior."
+      ],
+      "source": "https://relate.cs.illinois.edu/course/CS598PA/"
+    },
+    {
+      "id": "mpi-messages",
+      "title": "MPI correctness and latency–bandwidth models",
+      "minutes": 70,
+      "objectives": [
+        "Estimate startup latency and inverse bandwidth from ping-pong data",
+        "Write a buffer-safe neighbor exchange schedule",
+        "Distinguish potential overlap from observed MPI progress"
+      ],
+      "reading": "Assume a message of m bytes takes α + βm in a single direction. Ping-pong measures two transfers over one round trip, so fit one-way times after halving the round-trip observations. Use separate fits for paths within and across nodes. Message protocol and concurrency can change slope and intercept, so inspect residuals and fit a size range that behaves consistently.\n\nFor a ring halo, post receives, post sends, do independent work, then wait before reading receive buffers or changing send buffers. A posted nonblocking operation allows overlap but its progress depends on implementation and configuration. MPI matches a message by communicator, source, and tag in the destination process. The receive buffer must have sufficient capacity and a compatible type signature. If message lengths vary, retrieve the actual received count from the completion status. Use matched tags for the two directions, since periodic small rank counts can produce the same partner twice. Time a serialized baseline and compare with the overlap schedule.",
+      "example": "Round trips for 256 and 4,352 bytes take 4.256 and 8.352 µs. Half times are 2.128 and 4.176 µs. Thus β = (4.176 − 2.128)/4096 = 0.0005 µs/byte, α = 2.000 µs, and effective bandwidth is 2 GB/s in decimal units.",
+      "question": "Using that model, compare sending three disjoint 512-byte records to a peer with packing into one message at total pack and unpack cost 1.3 µs. Next, explain how to test whether 2 µs of independent work actually overlaps the packed transfer.",
+      "answer": "Separate sends cost 3(2 + 512·0.0005) = 6.768 µs. Packed cost is 2 + 1536·0.0005 + 1.3 = 4.068 µs, saving 2.7 µs. Time equal-work schedules with transfer then computation and with computation between initiation and wait, and measure residual wait and total time. Keep placement fixed and test message sizes across protocol changes.",
+      "teach": "Teach why an all-ranks-first blocking send can appear correct for small buffers and deadlock for large buffers. Contrast the timelines of posting receives first and MPI_Sendrecv.",
+      "rubric": [
+        "Halve round-trip timings before fitting a one-way model.",
+        "Use valid MPI matching and respect buffer lifetimes.",
+        "Support the overlap claim with a controlled comparison."
+      ],
+      "source": "https://relate.cs.illinois.edu/course/CS598PA/",
+      "lab": {
+        "prompt": "Fit a one-way line from two ping-pong round trips in microseconds, then predict the time in microseconds for targetBytes. The input message sizes are distinct.",
+        "starter": "function solve(bytesA, rttA, bytesB, rttB, targetBytes) {\n  // Implement the requested calculation.\n  return 0;\n}",
+        "tests": [
+          {
+            "args": [
+              256,
+              4.256,
+              4352,
+              8.352,
+              1536
+            ],
+            "expected": 2.768
+          },
+          {
+            "args": [
+              0,
+              6,
+              1000,
+              10,
+              4000
+            ],
+            "expected": 11
+          },
+          {
+            "args": [
+              500,
+              9,
+              100,
+              5,
+              300
+            ],
+            "expected": 3.5
+          }
+        ],
+        "solution": "function solve(bytesA, rttA, bytesB, rttB, targetBytes) {\n  const slope = (rttB - rttA) / (2 * (bytesB - bytesA));\n  return rttA / 2 + slope * (targetBytes - bytesA);\n}"
+      }
+    },
+    {
+      "id": "collectives",
+      "title": "Tree reductions and distributed prefix scans",
+      "minutes": 80,
+      "objectives": [
+        "Separate collective work, critical path, and payload volume",
+        "Construct inclusive and exclusive distributed scans",
+        "Explain floating-point reproducibility in reductions"
+      ],
+      "reading": "A binomial-tree reduction combines values in log₂P stages when P is a power of two. It uses P−1 messages to deliver one aggregate to the root. A tree broadcast gives every rank the result, and recursive doubling can also allreduce by exchanging each stage's partial aggregate. The constant-size message model favors logarithmic stage count for small scalar reductions. For long vectors, compare a reduce-scatter and allgather schedule to one that sends the full vector at every stage.\n\nFor a distributed prefix scan, scan each local chunk, compute the exclusive prefix of chunk totals in rank order, and add that amount to every element of the local inclusive scan. Rank zero explicitly uses the identity in MPI_Exscan because its receive result is undefined. An associative combine operation supports a tree scan, but a noncommutative associative operation requires preserving operand order. Finite-precision addition can give different results with different reduction trees.",
+      "example": "Four chunks [8, −3], [], [2, 6], and [−4, 1] have totals [5, 0, 8, −3] and offsets [0, 5, 5, 13]. The inclusive output is [8, 5], [], [7, 13], and [9, 10]. Empty chunks contribute the identity and still participate in the collective.",
+      "question": "On eight ranks, each holds a vector of m bytes. Compare recursive doubling and a power-of-two recursive-halving reduce-scatter plus recursive-doubling allgather. Ignore local arithmetic and assume every exchange round costs α + β times sent bytes. For α = 2 µs and β = 0.001 µs/byte, find the crossover.",
+      "answer": "Recursive doubling costs 3α + 3βm. Reduce-scatter sends m/2 + m/4 + m/8 = 7m/8 and allgather reverses that sequence, costing 6α + 7βm/4. They are equal at m = (12/5)α/β = 4,800 bytes. Recursive doubling wins below 4,800 bytes in this ideal model. The total network traffic and the cost of combining the data can shift the measured crossover.",
+      "teach": "Explain why scanning local totals in arbitrary arrival order breaks a rank-ordered prefix even when addition commutes.",
+      "rubric": [
+        "Distinguish global message counts from per-rank critical-path stages.",
+        "Apply the exclusive prefix offset, including for empty chunks.",
+        "State a floating-point summation reproducibility policy."
+      ],
+      "source": "https://relate.cs.illinois.edu/course/CS598PA/",
+      "lab": {
+        "prompt": "Return the inclusive global prefix at chunks[rank][index]. Chunks are arrays of numbers and may be empty, but the selected position exists.",
+        "starter": "function solve(chunks, rank, index) {\n  // Implement the requested calculation.\n  return 0;\n}",
+        "tests": [
+          {
+            "args": [
+              [
+                [
+                  8,
+                  -3
+                ],
+                [],
+                [
+                  2,
+                  6
+                ],
+                [
+                  -4,
+                  1
+                ]
+              ],
+              2,
+              0
+            ],
+            "expected": 7
+          },
+          {
+            "args": [
+              [
+                [
+                  8,
+                  -3
+                ],
+                [],
+                [
+                  2,
+                  6
+                ],
+                [
+                  -4,
+                  1
+                ]
+              ],
+              3,
+              1
+            ],
+            "expected": 10
+          },
+          {
+            "args": [
+              [
+                [
+                  4,
+                  -7,
+                  2
+                ]
+              ],
+              0,
+              1
+            ],
+            "expected": -3
+          }
+        ],
+        "solution": "function solve(chunks, rank, index) {\n  let total = 0;\n  for (let previous = 0; previous < rank; previous++) {\n    for (const value of chunks[previous]) total += value;\n  }\n  for (let local = 0; local <= index; local++) {\n    total += chunks[rank][local];\n  }\n  return total;\n}"
+      }
+    },
+    {
+      "id": "fft-poisson",
+      "title": "Distributed FFTs and periodic Poisson solves",
+      "minutes": 95,
+      "objectives": [
+        "Map a distributed transpose onto per-rank ownership",
+        "Invert a discrete periodic Laplacian in Fourier space",
+        "Compare slab and pencil decompositions"
+      ],
+      "reading": "The 1D transforms composing a multidimensional FFT are local only when each transform line is fully owned by one rank. In a 2D slab layout, first transform the local rows, then pack column blocks by destination and perform an all-to-all so each destination owns whole columns. Track index order through the unpack, and reuse the transposed layout for local spectral division. A 3D pencil layout uses two redistributions within row and column subcommunicators to expose the next complete axis. It allows many more ranks than slabs, at the cost of an additional redistribution per forward FFT.\n\nFor the positive discrete Laplacian −Δₕ on an M by M periodic square with unit spacing, the symbol is 4 sin²(πk/M) + 4 sin²(πl/M). Solve by dividing the transformed forcing by the symbol at nonzero modes. A periodic forcing must have zero mean for solvability, and setting the zero solution mode to zero fixes the arbitrary constant. If you project the forcing first, record the amount removed. Test against the discrete residual and a manufactured mode.",
+      "example": "Let M = 8 and f(i,j) = 6 cos(πi/2) cos(πj/2). The active modes have k,l = ±2, so λ = 4·½ + 4·½ = 4. The mean-zero solution is 1.5 cos(πi/2) cos(πj/2). At (0,0) its four neighboring values are zero, and the stencil gives 4·1.5 = 6.",
+      "question": "A 64³ grid in a 64-rank slab layout uses a direct pairwise all-to-all with uniform 8-byte values. An alternative uses an 8×8 pencil grid and two transposes. In the per-rank serialized direct model, find message count and off-rank bytes per forward redistribution sequence. Which has lower modeled time at α = 1 µs and β = 0.0001 µs/byte?",
+      "answer": "Each rank owns 4,096 values or 32,768 bytes. Slabs send 63 messages of 512 bytes, totaling 32,256 off-rank bytes, for 66.2256 µs. Pencils send 7 messages of 4,096 bytes per transpose, so 14 messages and 57,344 bytes overall, for 19.7344 µs. Pencils win under these assumptions even though they move more bytes. Packing and topology can affect observed performance.",
+      "teach": "Explain how a transpose changes owners while preserving global data, then show why spectral division requires no communication once mode indices are known.",
+      "rubric": [
+        "Use the correct discrete symbol and handle the zero mode.",
+        "Count off-rank messages and payloads with the right communicator sizes.",
+        "Explain which dimensions are local at each transform stage."
+      ],
+      "source": "https://relate.cs.illinois.edu/course/CS598PA/",
+      "lab": {
+        "prompt": "Return the solution amplitude for a forcing cosine product of amplitude f on an n×n periodic grid with spacing h and integer frequencies k,l. Project the forcing onto the mean-zero subspace first, so the result is zero for the zero mode even if its supplied amplitude is nonzero. Frequencies are in [0,n).",
+        "starter": "function solve(n, h, k, l, f) {\n  // Implement the requested calculation.\n  return 0;\n}",
+        "tests": [
+          {
+            "args": [
+              8,
+              1,
+              2,
+              2,
+              6
+            ],
+            "expected": 1.5
+          },
+          {
+            "args": [
+              8,
+              0.5,
+              4,
+              0,
+              16
+            ],
+            "expected": 1
+          },
+          {
+            "args": [
+              8,
+              1,
+              0,
+              0,
+              99
+            ],
+            "expected": 0
+          }
+        ],
+        "solution": "function solve(n, h, k, l, f) {\n  if (k === 0 && l === 0) return 0;\n  const x = Math.sin(Math.PI * k / n);\n  const y = Math.sin(Math.PI * l / n);\n  return f * h * h / (4 * (x * x + y * y));\n}"
+      }
+    },
+    {
+      "id": "dense-lu",
+      "title": "Pivoted dense LU and blocked updates",
+      "minutes": 85,
+      "objectives": [
+        "Compute a pivoted elimination step and track the permutation",
+        "Convert a trailing update to matrix multiplication",
+        "Identify communication and synchronization limits of parallel LU"
+      ],
+      "reading": "Partial pivoting searches for the largest magnitude remaining entry in the current column. Swap rows and track the permutation, including previously computed multipliers when storing L and U in one array. Factorization produces PA = LU, so apply P to the right-hand side before solving. A zero pivot in exact arithmetic implies failure for a square dense factorization with this pivoting rule. In finite precision inspect the scaled residual and consider condition and growth independently.\n\nBlocked right-looking LU factors a narrow panel, applies row swaps, computes the block row through a triangular solve, and updates A₂₂ ← A₂₂ − L₂₁U₁₂. The update runs as BLAS-3. Panels have sequential dependencies and use pivot selection, so a faster GEMM can expose the panel and communication bottlenecks. A two-dimensional block-cyclic layout spreads work and communication as the trailing matrix shrinks. Lookahead may overlap part of a trailing update with the next panel once that next panel is ready.",
+      "example": "For A = [[1, 2, 0], [4, 1, 3], [2, 3, 5]], swap the first two rows for pivot 4. Multipliers are 1/4 and 1/2 and the trailing block is [[7/4, −3/4], [5/2, 7/2]]. The next pivot swaps these rows, including their stored multipliers. The final pivot is −3/4 − (7/10)(7/2) = −16/5. Two swaps give det(A) = 4·(5/2)·(−16/5) = −32.",
+      "question": "A 1024×1024 trailing matrix receives an update from a panel of width 32. Count the update FLOPs. At 250 GFLOP/s, compare update time to a 100 µs panel and communication cost. What is the modeled speedup if the update throughput doubles?",
+      "answer": "Count 2·1024²·32 = 67,108,864 FLOPs. The update takes 268.44 µs, giving 368.44 µs total. Doubling throughput gives 134.22 + 100 = 234.22 µs, a speedup of 1.57 under a serialized model. A large fraction of the new time is in the panel and communication, so profile that portion before choosing the next change.",
+      "teach": "Walk through PA = LU for a two-row example. Explain which rows of the right-hand side and the stored multipliers move at each pivot.",
+      "rubric": [
+        "Preserve the permutation in the factorization and solve.",
+        "Derive the update count from the shapes of L₂₁ and U₁₂.",
+        "Identify which dependencies prevent unrestricted parallel execution."
+      ],
+      "source": "https://relate.cs.illinois.edu/course/CS598PA/"
+    },
+    {
+      "id": "banded",
+      "title": "Banded solvers and interface Schur complements",
+      "minutes": 85,
+      "objectives": [
+        "Derive a reduced interface system by eliminating interiors",
+        "Relate bandwidth to arithmetic and communication",
+        "Compare serial Thomas, interface methods, and cyclic reduction"
+      ],
+      "reading": "A diagonally dominant tridiagonal system permits an O(n) Thomas solve in one dimension. Across ranks the forward sweep is a long chain. A domain-based solver can instead factor block interiors independently. With interior and interface indices I and Γ, eliminate uᵢ = Aᵢᵢ⁻¹(fᵢ − AᵢΓuΓ); the reduced system has S = AΓΓ − AΓᵢAᵢᵢ⁻¹AᵢΓ and right-hand side fΓ − AΓᵢAᵢᵢ⁻¹fᵢ. Apply these products by triangular solves. After solving for interfaces, recover interiors in parallel.\n\nFor narrow banded matrices, retain enough boundary unknowns to represent every cross-partition coupling. A serial banded LU without fill beyond the original band costs O(n b²) for half-bandwidth b; general pivoting may expand the band. The interface solve itself can bottleneck, particularly if every rank sends a block to one root. Cyclic reduction eliminates alternating unknowns and shortens the chain in stages. Its stability and cost depend on the system and implementation.",
+      "example": "For diag(2) and off-diag(−1) on four points, eliminate points 1 and 4, keeping 2 and 3. S = [[1.5, −1], [−1, 1.5]]. With f = [2, 0, 0, 2], the reduced right-hand side is [1,1], yielding u₂ = u₃ = 2. Recover u₁ = u₄ = (2 + 2)/2 = 2 and check all four original rows.",
+      "question": "Keep only unknowns 1 and 4 in the same matrix, with f = [0, 3, 0, 0]. Derive S and the reduced forcing. Why did the reduced off-diagonal become nonzero?",
+      "answer": "Aᵢᵢ⁻¹ = [[2,1],[1,2]]/3 for interior indices 2 and 3. Subtract it from 2I because the couplings to the retained variables are −I. S = [[4/3, −1/3], [−1/3, 4/3]]. Aᵢᵢ⁻¹[3,0]ᵀ = [2,1]ᵀ, which becomes the reduced forcing. A path through eliminated vertices creates an effective coupling between the endpoints.",
+      "teach": "Explain why a smaller linear system can still be the costliest phase in a parallel solver. Use the volume and critical path of a gather, solve, and scatter.",
+      "rubric": [
+        "Form the reduced operator and right-hand side with consistent signs.",
+        "Recover eliminated unknowns and verify the original residual.",
+        "Connect the reduced system strategy to parallel critical path."
+      ],
+      "source": "https://relate.cs.illinois.edu/course/CS598PA/",
+      "lab": {
+        "prompt": "Solve a constant-coefficient tridiagonal system with diagonal d and adjacent coefficients −1, then return x[index]. Inputs satisfy d > 2 with nonempty rhs and a zero-based valid index.",
+        "starter": "function solve(d, rhs, index) {\n  // Implement the requested calculation.\n  return 0;\n}",
+        "tests": [
+          {
+            "args": [
+              3,
+              [
+                2,
+                1,
+                2
+              ],
+              1
+            ],
+            "expected": 1
+          },
+          {
+            "args": [
+              4,
+              [
+                9
+              ],
+              0
+            ],
+            "expected": 2.25
+          },
+          {
+            "args": [
+              3,
+              [
+                2,
+                -2,
+                11
+              ],
+              1
+            ],
+            "expected": 1
+          }
+        ],
+        "solution": "function solve(d, rhs, index) {\n  const diagonal = rhs.map(() => d);\n  const reduced = rhs.slice();\n  for (let i = 1; i < rhs.length; i++) {\n    const inversePivot = 1 / diagonal[i - 1];\n    diagonal[i] -= inversePivot;\n    reduced[i] += reduced[i - 1] * inversePivot;\n  }\n  let value = 0;\n  for (let i = rhs.length - 1; i >= index; i--) {\n    value = (reduced[i] + value) / diagonal[i];\n  }\n  return value;\n}"
+      }
+    },
+    {
+      "id": "routing",
+      "title": "Crystal routing, hashing, and gather–scatter",
+      "minutes": 85,
+      "objectives": [
+        "Route sparse rank-addressed records through recursive splits",
+        "Compute a gather–scatter by shared global IDs",
+        "Measure bucket or destination skew separately from total traffic"
+      ],
+      "reading": "For irregular exchange each record carries a destination. A crystal router recursively splits the ranks and passes records that belong to the opposite half. For power-of-two counts, each exchange partner differs in the current destination bit, so each stage fixes one destination bit. Multiple records can share an envelope, but each record may cross several edges. For arbitrary rank counts, split into unequal groups and use a pairing plus explicit handling of any unmatched endpoint; test exactly-once delivery and uneven ownership. Dense all-to-all can shuffle blocks when most partners are active, while routing can exploit batching when endpoints vary.\n\nA gather–scatter sums or otherwise combines values at each global ID and then returns the combined value to every instance. In finite-element assembly, an element contributes to every node it touches and shared IDs reveal the assembly pattern. Also gather counts for planar averages, especially along cuts that intersect unequal partitions. A hash table that assigns an owner for each ID needs load-balance checks on record counts, unique keys, and repeated hot keys.",
+      "example": "Eight ranks numbered in binary route a record from 001 to 110 by processing high bits first. Its path is 001 → 101 → 111 → 110, with three inter-rank transmissions. In a gather–scatter over local pairs [(7,2),(9,4)], [(7,5)], and [(9,6),(7,−1)], IDs 7 and 9 yield 6 and 10, respectively. Each rank receives the values at its original local positions.",
+      "question": "Under owner(id) = id mod 8, a mesh renumbering produces IDs 8j. What load imbalance follows for equal-sized unique contributions? Does replacing mod by a good hash resolve the case where one ID occurs 90% of the time? Propose a strategy for each case.",
+      "answer": "All IDs 8j map to rank zero, with max/mean load 8. Mix key bits before partitioning or use a balanced range partition on sorted unique keys. A frequent repeated ID still has one owner under simple hashing, so use locally combined partials and, if needed, a hierarchical reduction for that ID. Return results to each replica and report peak traffic before and after aggregation.",
+      "teach": "Teach the difference between logical record delivery and physical transmissions. Describe a skewed routing pattern with few destination IDs whose network and accumulator costs differ.",
+      "rubric": [
+        "Trace routes by stage and preserve exactly-once delivery.",
+        "Assemble by global identity, including local duplicates.",
+        "Choose a mitigation that addresses the observed source of imbalance."
+      ],
+      "source": "https://relate.cs.illinois.edu/course/CS598PA/",
+      "lab": {
+        "prompt": "Return the assembled sum for one global ID after gathering all rank-local contributions. Each entry is [globalId,value] and an absent ID contributes zero.",
+        "starter": "function solve(ranks, globalId) {\n  // Implement the requested calculation.\n  return 0;\n}",
+        "tests": [
+          {
+            "args": [
+              [
+                [
+                  [
+                    7,
+                    2
+                  ],
+                  [
+                    9,
+                    4
+                  ]
+                ],
+                [
+                  [
+                    7,
+                    5
+                  ]
+                ],
+                [
+                  [
+                    9,
+                    6
+                  ],
+                  [
+                    7,
+                    -1
+                  ]
+                ]
+              ],
+              7
+            ],
+            "expected": 6
+          },
+          {
+            "args": [
+              [
+                [
+                  [
+                    9,
+                    4
+                  ],
+                  [
+                    9,
+                    6
+                  ]
+                ],
+                []
+              ],
+              9
+            ],
+            "expected": 10
+          },
+          {
+            "args": [
+              [
+                [
+                  [
+                    0,
+                    9
+                  ]
+                ]
+              ],
+              10
+            ],
+            "expected": 0
+          }
+        ],
+        "solution": "function solve(ranks, globalId) {\n  let assembled = 0;\n  for (const records of ranks) {\n    for (const [id, value] of records) {\n      if (id === globalId) assembled += value;\n    }\n  }\n  return assembled;\n}"
+      }
+    },
+    {
+      "id": "halos",
+      "title": "Domain decomposition, halo exchange, and Jacobi",
+      "minutes": 80,
+      "objectives": [
+        "Derive exchange surface area for a decomposed stencil",
+        "Schedule interior and boundary updates correctly",
+        "Estimate communication-limited scaling for a fixed grid"
+      ],
+      "reading": "Stencil updates naturally decompose by geometric blocks. In a 3D seven-point stencil each interior rank needs six faces per update. Edges and corners enter for wider stencils, repeated updates between exchanges, or a different discretization. Jacobi reads old data and writes a separate array. Post exchanges from the old array, compute cells independent of the ghosts, then finish boundary cells after receives complete. Keep physical boundary conditions separate from rank boundaries.\n\nFor local cubes of side s, computation scales as s³ and face traffic as 6s², giving a surface-to-volume ratio of 6/s. A serialized model with γ per cell and α + βm per face is γs³ + 6α + 6βbs², where b is bytes per value. Perfect overlap would lower the total, bounded by phase dependencies and the independent interior work available. When s is small, fewer cells remain independent and the latency term can dominate.",
+      "example": "For s = 32, a rank owns 32,768 cells and exchanges 6·32² = 6,144 doubles or 49,152 bytes if all six neighbors exist. There are 30³ = 27,000 cells that do not need halos. At 1 ns/cell, α = 2 µs, and β = 0.00025 µs/byte, separate phases cost 32.768 + 12 + 12.288 = 57.056 µs.",
+      "question": "For the same periodic global 128³ problem, increase ranks from 4³ to 8³. Compare the model’s speedup and relative efficiency for the step. How much work remains overlap-eligible at the higher count?",
+      "answer": "The local side falls from 32 to 16. Time at 512 ranks is 4.096 + 12 + 3.072 = 19.168 µs, for speedup 57.056/19.168 ≈ 2.98 and relative efficiency ≈ 37.2% for the eightfold increase. Interior work is 14³ = 2,744 cells, or 67.0% of the volume, and takes only 2.744 µs in the model, placing a low ceiling on total time saved by overlap.",
+      "teach": "Explain how an implementation can pass a one-rank test and fail at a rank boundary. Design a manufactured field where every halo can be checked using global indices.",
+      "rubric": [
+        "Count faces, bytes, and interior cells consistently.",
+        "Use old and new Jacobi states correctly and respect MPI completion.",
+        "Explain the scaling curve with separate work, startup, and bandwidth terms."
+      ],
+      "source": "https://relate.cs.illinois.edu/course/CS598PA/",
+      "lab": {
+        "prompt": "For the positive 1D stencil 2u[i]−u[i−1]−u[i+1] = rhs[i], return the updated weighted Jacobi value at index. old values span one nonempty chunk. left and right are fixed copies of the neighboring halo values.",
+        "starter": "function solve(old, rhs, left, right, omega, index) {\n  // Implement the requested calculation.\n  return 0;\n}",
+        "tests": [
+          {
+            "args": [
+              [
+                4,
+                6
+              ],
+              [
+                0,
+                2
+              ],
+              2,
+              8,
+              1,
+              1
+            ],
+            "expected": 7
+          },
+          {
+            "args": [
+              [
+                4,
+                6
+              ],
+              [
+                0,
+                2
+              ],
+              2,
+              8,
+              0.5,
+              0
+            ],
+            "expected": 4
+          },
+          {
+            "args": [
+              [
+                8
+              ],
+              [
+                2
+              ],
+              3,
+              5,
+              0.5,
+              0
+            ],
+            "expected": 6.5
+          }
+        ],
+        "solution": "function solve(old, rhs, left, right, omega, index) {\n  const previous = index === 0 ? left : old[index - 1];\n  const next = index === old.length - 1 ? right : old[index + 1];\n  const jacobi = (rhs[index] + previous + next) / 2;\n  return (1 - omega) * old[index] + omega * jacobi;\n}"
+      }
+    },
+    {
+      "id": "cg",
+      "title": "Distributed conjugate gradients and collective latency",
+      "minutes": 85,
+      "objectives": [
+        "Derive a conjugate-gradient step for an SPD system",
+        "Locate halo dependencies and global reductions",
+        "Compare reduction-avoiding variants by measured time to tolerance"
+      ],
+      "reading": "CG solves a symmetric positive definite system by building successive A-conjugate directions. Starting with residual r = b − Ax and direction p = r, compute q = Ap, α = (rᵀr)/(pᵀq), then update x and r. The next direction uses β = (r_newᵀr_new)/(rᵀr). A sparse matvec needs remote vector values according to the partition, and each dot product uses local accumulation followed by a global reduction. Conventional dependencies place two dot-product reductions on the per-iteration critical path with rᵀr carried from the previous step.\n\nPreconditioning changes the relevant spectrum and therefore can reduce iterations, while its applications introduce their own costs. Pipelined and s-step methods can reduce exposed synchronization but may increase local work and sensitivity to roundoff. Periodically compare the recursive residual with the explicitly recomputed residual b − Ax. To compare methods, run to the same true residual target and include preconditioner setup, residual checks, and failed iterations in measured solve time.",
+      "example": "For A = diag(2, 5), b = [1, 2], x₀ = 0, r₀ᵀr₀ = 5 and r₀ᵀAr₀ = 22. Thus α₀ = 5/22, x₁ = [5/22, 5/11], r₁ = [6/11, −3/11], and r₁ᵀr₁ = 45/121. Check r₁ᵀr₀ = 0 and β₀ = 9/121.",
+      "question": "Standard CG takes 100 iterations at 50 µs local and halo work plus two 20 µs reductions per iteration. A variant does 55 µs local and halo work per iteration and one 35 µs reduction every four iterations. Ignore setup and validation cost. At 125 iterations does the variant win, including the partial group? How many iterations can it afford before tie or loss?",
+      "answer": "Standard time is 9,000 µs. At 125 iterations the variant costs 125·55 + ceil(125/4)·35 = 7,995 µs. At 140 iterations it costs 8,925 µs, at 141 it costs 9,015 µs, and costs increase monotonically. Thus 140 is the largest winning count under the model. Confirm that both variants reach the same explicitly recomputed residual before calling the comparison valid.",
+      "teach": "Explain why moving a dot product earlier can change the arithmetic dependency graph, and why a smaller measured recursive residual can be misleading.",
+      "rubric": [
+        "State the SPD assumption and show the dot-product dependencies.",
+        "Include reduction cadence and the final partial group in the time model.",
+        "Compare methods at an equal true residual and account for setup."
+      ],
+      "source": "https://relate.cs.illinois.edu/course/CS598PA/"
+    },
+    {
+      "id": "multigrid",
+      "title": "Geometric multigrid, coarse ranks, and graph cuts",
+      "minutes": 90,
+      "objectives": [
+        "Trace residual restriction and coarse correction in a V-cycle",
+        "Calculate the total geometric work of a 3D hierarchy",
+        "Explain how partitioning and rank agglomeration affect time"
+      ],
+      "reading": "A V-cycle smooths the current approximation, restricts the residual to a coarser grid, approximately solves the coarse error equation, prolongates the correction, and smooths again. Relaxation damps oscillatory errors, while coarse correction addresses errors that look smooth on the fine grid. One algebraically consistent coarse operator is A_c = R A_f P, where R restricts and P prolongates. For a geometric hierarchy in three dimensions, halving each axis makes the global unknown count shrink by approximately 8× per level.\n\nThe total work of equal-cost smoothing sweeps is bounded by a geometric series, but the coarsest levels can still dominate wall time if local work becomes tiny and collective costs stay high. Agglomerate onto fewer ranks to keep work per rank reasonable, measuring redistribution and reverse redistribution costs. On irregular meshes, balance vertex work and consider graph edge cuts as a proxy for halo volume. Also measure maximum neighbor count and boundary volume, because equal total cut can leave one rank as a straggler.",
+      "example": "A four-level 3D hierarchy with 64³, 32³, 16³, 8³ unknowns visits 262,144 + 32,768 + 4,096 + 512 = 299,520 points for one sweep per level, about 1.143 times a fine-grid sweep. With 512 ranks fixed, the last level has only one point per rank. Moving those 512 points to 8 active ranks gives 64 points per active rank.",
+      "question": "At a coarse level, 512 active ranks spend 5 µs computing and 28 µs synchronizing per sweep. Eight active ranks spend 15 µs computing and 6 µs synchronizing. Transit to the smaller communicator and back costs 47 µs per V-cycle. How many successive coarse sweeps at this level are required for a strict win, and what might a change of partition invalidate?",
+      "answer": "Per sweep the smaller communicator saves 33 − 21 = 12 µs. A strict win requires m·12 > 47, so four sweeps suffice with only a 1 µs margin. A changed partition can alter communication volume, imbalance, smoother behavior, and convergence. Measure whole-cycle time, convergence factors, and residual targets.",
+      "teach": "Teach why a numerically optimal V-cycle can scale poorly. Draw or describe the data flow when a level changes communicator size and how the correction returns.",
+      "rubric": [
+        "Apply residual correction in the right order.",
+        "Use a geometric work estimate and a separate critical-path model.",
+        "Account for redistribution and numerical consequences of a partition change."
+      ],
+      "source": "https://relate.cs.illinois.edu/course/CS598PA/"
+    },
+    {
+      "id": "sorting",
+      "title": "Parallel sorting and communication-aware load balance",
+      "minutes": 75,
+      "objectives": [
+        "Construct a splitter-based bucket exchange",
+        "Find rank skew caused by duplicate keys",
+        "Choose a sort strategy from key structure and communication constraints"
+      ],
+      "reading": "In sample sort, rank-local sorting precedes splitter selection. Each source packs items into ordered destination buckets, exchanges counts and payloads, then merges the sorted runs it receives. Repeated keys can concentrate in one bucket when splitters equal that key. Break ties with unique global IDs, or explicitly divide the equal-key range by distributed counts. Preserve record identity and validate global ordering across adjacent nonempty ranks, as well as local ordering and conservation.\n\nRadix sort groups fixed-width keys by digits. Stable scatter preserves lower-digit order across least-significant-digit passes and global prefix offsets determine destination slots. A bitonic network provides a predetermined compare-exchange schedule, often used for small power-of-two groups. It performs Θ(log²P) stages across P ranks in the classical network. A communication-aware strategy should compare peak destination load, bytes, message count, and local merge work for realistic distributions.",
+      "example": "For four ranks with four records each, suppose 12 keys equal 5 and the other four are greater. If all keys ≤ 5 go to rank zero, it receives at least 12 records, three times the global mean of four. Sorting by (key, global ID) and choosing exact 4th, 8th, and 12th composite-key order statistics as inclusive upper bounds gives four records to each rank.",
+      "question": "Two four-rank sorting strategies send 2,400 and 2,000 off-rank records. Their maximum final loads are 900 and 1,400. Their busiest sender transmits 750 and 680 records, and their busiest receiver accepts 800 and 1,300 off-rank records. Assuming local time is 0.02 µs per record at the most loaded destination and exchange is 0.03 µs per record on the critical link modeled by the maximum sent or received rank traffic, which strategy wins?",
+      "answer": "Strategy one costs 900·0.02 + max(750,800)·0.03 = 42 µs. Strategy two costs 1,400·0.02 + max(680,1,300)·0.03 = 67 µs. The one with more total network traffic wins this model because the receive load is more dispersed. Real networks can introduce a shared-link bottleneck beyond either per-rank count.",
+      "teach": "Explain how to validate stable distributed sorting without collecting all records at the root. Include one exact conservation check suitable for a small test.",
+      "rubric": [
+        "Track rankwise volume and distinguish sends, receives, and final ownership.",
+        "Handle duplicate keys while preserving the intended sort order.",
+        "Match the algorithm to key structure and measured skew."
+      ],
+      "source": "https://relate.cs.illinois.edu/course/CS598PA/"
+    },
+    {
+      "id": "capstone",
+      "title": "Capstone | Scaling a three-dimensional elliptic solver",
+      "minutes": 240,
+      "objectives": [
+        "Build a correctness-gated C/MPI benchmark",
+        "Compare FFT and iterative solver designs on the same discrete problem",
+        "Fit a per-phase model and validate it out of sample"
+      ],
+      "reading": "Use a 3D periodic positive discrete Laplacian on a uniform grid with at least eight points per axis. Work in the mean-zero subspace, where the operator is positive definite. Manufacture u(i,j,k) = cos(2πi/n) cos(4πj/n) cos(2πk/n) and form f by applying the stencil. Implement slab FFT with an MPI transpose and an iterative baseline with structured halos, or implement the iterative baseline and compare it with a separately verified FFT reference. The FFT requires periodicity and separability. Treat support for variable coefficients or general boundaries as a distinct extension.\n\nBegin with small exact-or-tolerance tests on one and several ranks. Verify rank-box occupancy, periodic halo indexing (including one-cell rank boundaries if the decomposition supports them), data conservation after transpose, and the true relative residual. Before comparing methods, agree on numerical target, baseline sizes, placement, and whether setup and I/O are timed. Collect strong scaling with fixed n, and weak scaling with approximately fixed points per rank. Save raw rank-maximum phase times, trial counts, process-grid dimensions, MPI library and build flags, and final residuals. Calibrate α and β separately and use at least one held-out rank count to test predictions. Submit runnable build and benchmark commands, raw timing data, scaling plots, and a short interpretation.",
+      "example": "Suppose an FFT method has a one-time 48 ms setup and 8 ms per right-hand side. An iterative method has 12 ms setup and 14 ms per right-hand side. Both meet the same true residual. The times are equal at 48 + 8r = 12 + 14r, giving r = 6. For 10 right-hand sides FFT totals 128 ms versus 152 ms. If the transform regime changes with P, refit the crossover.",
+      "question": "A production workflow needs 12 solves. Its grid is periodic with constant coefficients for the first six, then becomes variable-coefficient for six more. The FFT solver can only solve the first set directly. Iterative setup is 12 ms for each operator and solves take 14 ms each. FFT setup is 48 ms and solves take 8 ms each. Choose a plan from these measurements and specify which additional evidence could change that decision.",
+      "answer": "Six constant-coefficient solves tie at 96 ms with either approach. The variable-coefficient phase uses the iterative solver at another 96 ms, for 192 ms either way before overhead. A single iterative implementation is a defensible choice at this tie. A reused FFT plan, measured phase variance, or an FFT preconditioner that reduces time for the variable-coefficient phase could change the decision. Check residuals on both operators and include any setup or conversion overhead.",
+      "teach": "Present one surprising measured scaling result. Offer a hypothesis tied to a specific phase, show a test that could falsify it, and explain whether your held-out timings support the model.",
+      "rubric": [
+        "Reproduce results from committed parameter choices, commands, and raw measurements.",
+        "Demonstrate equal numerical accuracy before comparing methods.",
+        "Show strong and weak scaling, phase models, and a held-out prediction.",
+        "Explain the decision in terms of problem constraints, setup amortization, and observed bottlenecks."
+      ],
+      "source": "https://relate.cs.illinois.edu/course/CS598PA/"
+    }
+  ]
+}

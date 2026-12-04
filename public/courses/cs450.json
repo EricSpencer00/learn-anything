@@ -1,0 +1,799 @@
+{
+  "id": "cs450",
+  "title": "Numerical Analysis",
+  "code": "CS 450",
+  "summary": "Design and verify numerical algorithms for linear algebra, nonlinear problems, approximation, integration, and differential equations. An original mastery companion to Illinois CS 450, with an optional Fourier supplement and a capstone on a calibrated diffusion model.",
+  "sources": [
+    {
+      "title": "Illinois CS 450 Spring 2026 lecture schedule and RELATE resources",
+      "url": "https://relate.cs.illinois.edu/course/cs450-s26/"
+    },
+    {
+      "title": "Illinois CS 450 official learning goals and topic list",
+      "url": "https://siebelschool.illinois.edu/academics/courses/CS450-120258"
+    }
+  ],
+  "modules": [
+    {
+      "id": "error-floating-point",
+      "title": "Conditioning, error, and floating point",
+      "minutes": 45,
+      "objectives": [
+        "Separate input sensitivity from rounding and truncation error.",
+        "Use a relative condition number to estimate output sensitivity.",
+        "Rewrite an expression to avoid cancellation."
+      ],
+      "reading": "A forward error compares a computed answer with the exact answer for the given input. A backward error asks how much the input must change to make the computed answer exact. An algorithm is backward stable when it produces the exact solution to a nearby problem with perturbations on the scale of rounding. For differentiable scalar f and nonzero x and f(x), κ(x) = |x f′(x)/f(x)|. A small relative perturbation η in x produces relative output error about κη to first order. Thus even a backward-stable algorithm can give an inaccurate answer on poorly conditioned data.\n\nUnder rounding to nearest, a basic floating-point operation whose exact result is normal and in range has relative error at most unit roundoff u, typically 2⁻⁵³ in binary64. Cancellation can expose error already present in two nearly equal operands. To fix it, use an algebraically equivalent expression that avoids forming the near-equal operands when possible.",
+      "example": "For g(x) = √(1+x) − 1 at x = 2⁻⁵⁴, 1+x rounds to 1 in binary64, and the direct computation gives 0. Rationalization gives g(x) = x/(√(1+x)+1), which computes 2⁻⁵⁵. The mathematical κ is (√(1+x)+1)/(2√(1+x)), near 1. The relative error of the direct result is 1 even though the function is well conditioned at that input.",
+      "question": "An engineer computes p = (s+t)/2 and d = (s−t)/2 from measured s = 1+10⁻⁶ and t = 1−10⁻⁶. Each measurement can independently shift by at most 10⁻⁸ in absolute value. Find sharp upper bounds on the relative output errors from the measurements alone. Could extra precision in the subtraction improve the bound for d?",
+      "answer": "The true nominal outputs are p = 1 and d = 10⁻⁶. Each change is half a sum or difference of errors, so the maximum absolute change in either is 10⁻⁸. Taking the measurement errors with the same sign attains the bound for p. Taking them with opposite signs attains it for d. Relative bounds are 10⁻⁸ and 10⁻², respectively. Extra precision reduces additional arithmetic error and leaves the measurement uncertainty unchanged.",
+      "teach": "With one example each, explain how a well-conditioned problem can be solved inaccurately and how a backward-stable calculation can have large forward error.",
+      "rubric": [
+        "Explains cancellation using a well-conditioned expression.",
+        "Shows how an input perturbation is amplified in an ill-conditioned problem.",
+        "Distinguishes arithmetic precision from data quality."
+      ],
+      "source": "https://relate.cs.illinois.edu/course/cs450-s26/",
+      "lab": {
+        "prompt": "Implement a stable evaluation of √(1+x) − 1 for x ≥ −1. Return the rationalized expression, including for x=0.",
+        "starter": "function solve(x) {\n  // Implement the method here.\n  return 0;\n}",
+        "solution": "function solve(x) {\n  return x / (Math.sqrt(1 + x) + 1);\n}",
+        "tests": [
+          {
+            "args": [
+              -1
+            ],
+            "expected": -1
+          },
+          {
+            "args": [
+              0
+            ],
+            "expected": 0
+          },
+          {
+            "args": [
+              3
+            ],
+            "expected": 1
+          },
+          {
+            "args": [
+              1e-16
+            ],
+            "expected": 5e-17
+          },
+          {
+            "args": [
+              1e-09
+            ],
+            "expected": 4.99999999875e-10
+          },
+          {
+            "args": [
+              1e-06
+            ],
+            "expected": 4.999998750000625e-07
+          }
+        ]
+      }
+    },
+    {
+      "id": "linear-systems",
+      "title": "LU, pivoting, and residuals",
+      "minutes": 55,
+      "objectives": [
+        "Perform Gaussian elimination with partial pivoting.",
+        "Use scaled residuals to diagnose backward error.",
+        "Explain how conditioning limits accuracy and select a suitable factorization."
+      ],
+      "reading": "Elimination produces PA = LU, where P records row exchanges, L holds the elimination multipliers, and U is upper triangular. Partial pivoting picks a largest-magnitude entry in the active column and brings it to the diagonal. This controls individual multipliers, although element growth in U is still possible. Factorization of a dense n×n matrix costs about 2n³/3 arithmetic operations, and each additional right-hand side needs two triangular solves costing O(n²). For a real symmetric positive definite matrix, Cholesky A = LLᵀ avoids pivoting and uses about n³/3 operations.\n\nFor a computed x̂, r = b − Ax̂. In an induced norm, η = ‖r‖/(‖A‖‖x̂‖+‖b‖) is a normwise backward-error measure allowing perturbations in both A and b. For nonzero b and fixed A, relative forward error is bounded by κ(A) ‖r‖/‖b‖. Report the norm and which inputs may vary.",
+      "example": "For A = [[0.001,1],[2,3]] and b = [1.001,5]ᵀ, swap the rows so the first pivot is 2. Then L₂₁ = 0.0005 and U₂₂ = 0.9985. The transformed second right-hand side is 1.001 − 0.0005×5 = 0.9985. Back substitution gives x₂ = 1 and x₁ = (5−3)/2 = 1. Without the swap, elimination uses multiplier 2000 and creates much larger intermediate entries.",
+      "question": "Consider A = [[1,1],[1,1+δ]], b = [2,2+δ]ᵀ with δ = 10⁻⁸. A program returns x̂ = [2,0]ᵀ. Compute the relative infinity-norm residual and relative infinity-norm forward error. Explain what this says about trusting a residual alone.",
+      "answer": "The exact solution is [1,1]ᵀ. Ax̂ is [2,2]ᵀ, so ‖r‖∞ = δ and ‖r‖∞/‖b‖∞ = δ/(2+δ) ≈ 5×10⁻⁹. The relative forward error is 1. The determinant is δ, and the inverse contains entries of order 1/δ. The near-null direction [1,−1]ᵀ contributes little to the residual while causing large error in the solution.",
+      "teach": "Explain why a tiny residual and a pivoted factorization can coexist with a poor scientific estimate. Describe what you would record alongside the residual for an important solve.",
+      "rubric": [
+        "Discriminates residual from forward error.",
+        "Connects a near-null direction to sensitivity.",
+        "Records a conditioning estimate or a perturbation experiment alongside the scaled residual."
+      ],
+      "source": "https://relate.cs.illinois.edu/course/cs450-s26/",
+      "lab": {
+        "prompt": "Solve a nonsingular 2×2 system with one step of partial pivoting. Return component i, using a zero-based index. A is supplied as two arrays and b as one array.",
+        "starter": "function solve(A, b, i) {\n  // Implement the method here.\n  return 0;\n}",
+        "solution": "function solve(A, b, i) {\n  const first = Math.abs(A[0][0]) >= Math.abs(A[1][0]) ? 0 : 1;\n  const second = 1 - first;\n  const multiplier = A[second][0] / A[first][0];\n  const x1 = (b[second] - multiplier * b[first]) /\n    (A[second][1] - multiplier * A[first][1]);\n  const x0 = (b[first] - A[first][1] * x1) / A[first][0];\n  return [x0, x1][i];\n}",
+        "tests": [
+          {
+            "args": [
+              [
+                [
+                  0,
+                  2
+                ],
+                [
+                  1,
+                  -1
+                ]
+              ],
+              [
+                6,
+                2
+              ],
+              0
+            ],
+            "expected": 5
+          },
+          {
+            "args": [
+              [
+                [
+                  2,
+                  3
+                ],
+                [
+                  0.001,
+                  1
+                ]
+              ],
+              [
+                5,
+                1.001
+              ],
+              1
+            ],
+            "expected": 1
+          },
+          {
+            "args": [
+              [
+                [
+                  4,
+                  2
+                ],
+                [
+                  1,
+                  3
+                ]
+              ],
+              [
+                0,
+                5
+              ],
+              0
+            ],
+            "expected": -1
+          }
+        ]
+      }
+    },
+    {
+      "id": "least-squares",
+      "title": "Least squares, QR, and numerical rank",
+      "minutes": 55,
+      "objectives": [
+        "Derive the residual orthogonality condition.",
+        "Compare QR, normal equations, and a truncated SVD.",
+        "Interpret identifiable parameter combinations."
+      ],
+      "reading": "Least squares seeks x minimizing ‖Ax−b‖₂. For full column rank, stationarity gives Aᵀ(Ax−b)=0, meaning the residual is orthogonal to the columns. With a thin QR factorization A=QR, compute x by solving Rx=Qᵀb. An orthogonal transformation preserves the two-norm. Householder QR computes this transformation by zeroing each column below its diagonal. For an active column a, choose v = a + sign(a₁)‖a‖₂e₁, using +1 when a₁=0, and apply the reflector I−2vvᵀ/(vᵀv) to the active panel and the corresponding entries of b. A zero active column already has the required zeros and needs no reflector. This avoids forming AᵀA, whose condition number is κ₂(A)² for full column rank.\n\nAn SVD A=UΣVᵀ displays the directions of sensitivity. Each retained component is (uᵢᵀb/σᵢ)vᵢ. Dropping very small σᵢ reduces noise amplification at the cost of bias. The threshold should reflect the noise level or intended accuracy, and a residual check should be accompanied by a check of parameter sensitivity.",
+      "example": "Fit an intercept and slope to x=(-1,0,1) and y=(1,2,6). The two design columns are orthogonal with squared norms 3 and 2. Their inner products with y are 9 and 5, giving intercept 3 and slope 2.5. Predictions (0.5,3,5.5) give residual y−ŷ=(0.5,−1,0.5), orthogonal to both columns, with squared norm 1.5.",
+      "question": "In singular-vector coordinates an experiment produces singular values (4, 0.002) and coefficients Uᵀb=(8, 0.006). Another run shifts only the second coefficient by +0.002. Report the two least-squares coefficient vectors in the V basis. If small-mode noise is bounded by 0.002 and a one-unit parameter error is unacceptable, assess what cutting the small singular value would do to both residual and parameter recovery.",
+      "answer": "The first estimate is (2,3) and the second is (2,4). The bound permits a one-unit error in the small-mode coefficient. Cutting that mode yields (2,0) in both runs and leaves residual contributions 0.006 and 0.008 from that mode, respectively. It gives a reproducible large-mode estimate, but cannot recover the small-mode parameter and can introduce large bias. Improved measurements along the poorly constrained mode or a defensible prior are needed if it matters.",
+      "teach": "Explain why tiny changes in fitted residual can accompany large changes in estimated parameters. Describe how singular values and validation data inform the rank decision.",
+      "rubric": [
+        "Derives noise amplification by 1/σᵢ.",
+        "Distinguishes fit quality from parameter recovery.",
+        "Describes truncation bias and identifies a reason to retain or discard a component."
+      ],
+      "source": "https://relate.cs.illinois.edu/course/cs450-s26/"
+    },
+    {
+      "id": "eigenproblems",
+      "title": "Eigenvalues, eigenvectors, and spectral iteration",
+      "minutes": 50,
+      "objectives": [
+        "Predict convergence of power and shifted inverse iteration.",
+        "Use Rayleigh quotients and residuals for a symmetric problem.",
+        "Recognize eigenvalue sensitivity for a nonnormal matrix."
+      ],
+      "reading": "For a diagonalizable matrix with a unique largest-magnitude eigenvalue, repeated multiplication and normalization amplifies its eigenvector relative to others if the starting vector has a nonzero component in that direction in the eigenbasis. The asymptotic directional factor is |λ₂/λ₁|. Shifted inverse iteration solves (A−μI)w=v at each step, then normalizes w. With μ off the spectrum, the largest-magnitude transformed eigenvalue corresponds to the original eigenvalue nearest μ. Convergence to its eigenvector also requires a unique nearest eigenvalue and a nonzero starting component in that direction in the eigenbasis. Reuse the factorization for a fixed shift.\n\nFor real symmetric A and unit v, the Rayleigh quotient ρ=vᵀAv minimizes ‖Av−θv‖₂ over θ. Expanding the residual in an orthonormal eigenbasis gives minᵢ |λᵢ−ρ| ≤ ‖Av−ρv‖₂. An eigenvector accuracy estimate also needs separation from the other eigenvalues. For nonnormal matrices, eigenvectors may be poorly conditioned even with a helpful spectrum.",
+      "example": "For A=diag(5,−4,1), unnormalized power iteration from (1,1,1) gives vector (25,16,1) after two steps, so the second-to-first ratio is 16/25. Shifted inverse iteration at μ=0 from the same initial vector gives (1/5,−1/4,1) after one solve. It converges toward the eigenvector for λ=1, with dominant unwanted ratio 1/4 per step.",
+      "question": "A calibration matrix [[1,80],[0,1]] receives a perturbation of 0.0005 in entry (2,1), using one-based indices. Compute the perturbed eigenvalues. Would the same entry perturbation applied to the identity cause the same eigenvalue shifts? Explain.",
+      "answer": "The perturbed characteristic equation is (1−λ)²−80×0.0005=0, giving λ=1±0.2. The same perturbation of the identity leaves a triangular matrix with both eigenvalues still 1. The norm of the first perturbation is tiny, but the original defective matrix has very sensitive eigenvalues. The orientation of the perturbation matters as well as its norm.",
+      "teach": "Contrast a spectral gap controlling power iteration with the conditioning of an eigenvalue. Explain why an eigenvector residual is more informative when the matrix is symmetric and the target eigenvalue is isolated.",
+      "rubric": [
+        "Gives the dominant ratio and the initial-vector condition.",
+        "States the symmetric residual bound with a unit-vector normalization.",
+        "Explains why eigenvector recovery additionally needs a gap."
+      ],
+      "source": "https://relate.cs.illinois.edu/course/cs450-s26/",
+      "lab": {
+        "prompt": "Return the Rayleigh quotient for real symmetric A and nonzero v. The vector need not be normalized.",
+        "starter": "function solve(A, v) {\n  // Implement the method here.\n  return 0;\n}",
+        "solution": "function solve(A, v) {\n  let numerator = 0;\n  let denominator = 0;\n  for (let row = 0; row < v.length; row++) {\n    const component = A[row].reduce((sum, entry, column) => sum + entry * v[column], 0);\n    numerator += v[row] * component;\n    denominator += v[row] * v[row];\n  }\n  return numerator / denominator;\n}",
+        "tests": [
+          {
+            "args": [
+              [
+                [
+                  3,
+                  1
+                ],
+                [
+                  1,
+                  3
+                ]
+              ],
+              [
+                2,
+                2
+              ]
+            ],
+            "expected": 4
+          },
+          {
+            "args": [
+              [
+                [
+                  3,
+                  1
+                ],
+                [
+                  1,
+                  3
+                ]
+              ],
+              [
+                2,
+                -2
+              ]
+            ],
+            "expected": 2
+          },
+          {
+            "args": [
+              [
+                [
+                  2,
+                  0
+                ],
+                [
+                  0,
+                  7
+                ]
+              ],
+              [
+                1,
+                2
+              ]
+            ],
+            "expected": 6
+          }
+        ]
+      }
+    },
+    {
+      "id": "nonlinear-equations",
+      "title": "Brackets, Newton steps, and nonlinear systems",
+      "minutes": 50,
+      "objectives": [
+        "Use bisection to preserve existence of a root.",
+        "Explain Newton convergence near simple and multiple roots.",
+        "Choose stopping criteria based on scale and available guarantees."
+      ],
+      "reading": "Bisection starts with a continuous function and endpoints of opposite sign. Each midpoint evaluation halves an interval still containing a root. After k halvings from width W, the midpoint of the retained interval is at most W/2ᵏ⁺¹ from a root. Newton solves the linearization f(x)+f′(x)s=0 and advances to x+s. With a simple root, smooth f, and a sufficiently close starting point, convergence is quadratic. The update can leave a bracket when the derivative is small. A safeguarded method can reject unsuitable Newton steps and bisect to make progress.\n\nFor F(x)=0, solve J(x)s=−F(x) with a linear solver and consider damping the step to improve a residual merit function. A small residual implies a small local error only when the inverse derivative is controlled. Near a multiple scalar root, ordinary Newton convergence may be linear.",
+      "example": "For f(x)=x³−4, start with [1,2] and use x=1.5. The value is −0.625 and the derivative is 6.75. Newton gives x₁=1.5+0.625/6.75=43/27≈1.59259, inside the bracket. Since f(x₁)>0, the retained bracket is [1.5,43/27], giving an immediate width guarantee along with the improved estimate.",
+      "question": "A solver stops when |f(x)| ≤ 10⁻⁶. For f(x)=(x−2)³, how far can an accepted x be from 2? Derive the ordinary Newton error recurrence and a modified step for this known multiplicity. Explain why demanding a sign-changing bracket around an even-multiplicity root can fail.",
+      "answer": "For this f, |x−2| ≤ 0.01. Writing e=x−2 gives f/f′=e/3 for e≠0, so e_next=(2/3)e. Multiplying f/f′ by 3 takes this polynomial to its root in one exact step. An even multiplicity factor (x−r)² does not switch signs across r if the remaining factor is continuous and nonzero nearby, so ordinary sign-changing bracketing is inapplicable there.",
+      "teach": "Teach a peer how to combine Newton with bisection. State what to preserve, what makes a Newton proposal unreliable, and where to get a trustworthy stopping bound.",
+      "rubric": [
+        "Maintains a sign-changing bracket and handles exact zeros.",
+        "Rejects unreliable steps and retains a guaranteed contraction strategy.",
+        "Uses bracket width or a justified derivative bound to interpret a residual."
+      ],
+      "source": "https://relate.cs.illinois.edu/course/cs450-s26/",
+      "lab": {
+        "prompt": "Implement bisection for x³−c on a given sign-changing interval [lo,hi], including an exact root at either endpoint. After n halvings, return the midpoint of the retained interval.",
+        "starter": "function solve(c, lo, hi, n) {\n  // Implement the method here.\n  return 0;\n}",
+        "solution": "function solve(c, lo, hi, n) {\n  const f = x => x * x * x - c;\n  let leftValue = f(lo);\n  if (leftValue === 0) return lo;\n  if (f(hi) === 0) return hi;\n  for (let step = 0; step < n; step++) {\n    const mid = lo + (hi - lo) / 2;\n    const value = f(mid);\n    if (value === 0) return mid;\n    if (Math.sign(value) === Math.sign(leftValue)) {\n      lo = mid;\n      leftValue = value;\n    } else {\n      hi = mid;\n    }\n  }\n  return lo + (hi - lo) / 2;\n}",
+        "tests": [
+          {
+            "args": [
+              2,
+              1,
+              2,
+              2
+            ],
+            "expected": 1.375
+          },
+          {
+            "args": [
+              -8,
+              -3,
+              -1,
+              4
+            ],
+            "expected": -2
+          },
+          {
+            "args": [
+              27,
+              0,
+              3,
+              6
+            ],
+            "expected": 3
+          },
+          {
+            "args": [
+              2,
+              1,
+              2,
+              0
+            ],
+            "expected": 1.5
+          }
+        ]
+      }
+    },
+    {
+      "id": "optimization",
+      "title": "Optimization, curvature, and scaling",
+      "minutes": 50,
+      "objectives": [
+        "Classify stationary points using curvature.",
+        "Compare gradient descent with a Newton optimization step.",
+        "Explain the effects of scaling and line search."
+      ],
+      "reading": "For a smooth unconstrained objective, an interior local minimum must have zero gradient and a positive semidefinite Hessian. A zero gradient and a positive definite Hessian suffice for a strict local minimum. For a strictly convex quadratic, the unique stationary point is the global minimum. Gradient descent uses x_next=x−α∇f. Newton uses Hs=−∇f and reaches the minimizer of a positive definite quadratic in one exact step. With indefinite curvature, an unmodified Newton step can increase f or converge to a saddle.\n\nA backtracking line search tests sufficient decrease. For direction p with gᵀp<0, the Armijo test is f(x+αp) ≤ f(x)+cαgᵀp, with 0<c<1. Scaling variables can make comparable parameter changes have comparable influence on the objective. For a quadratic, the eigenvalues of the Hessian determine which fixed step sizes contract all error components. At a constrained minimum the full gradient may be nonzero. For example, minimizing f(x)=(x−2)² subject to x≤1 gives x=1. Its gradient is −2, but every feasible direction at the boundary points left and has a nonnegative directional derivative. Check feasibility and feasible descent before applying an unconstrained stopping rule.",
+      "example": "For f(x,y)=0.5(4x²+y²), g=(4x,y). From (2,2) and α=0.25, gradient descent gives (0,1.5), reducing f from 10 to 1.125. The Hessian is diag(4,1), and the Newton system gives s=(−2,−2), reaching the minimizer in one step.",
+      "question": "For f(x,y)=0.5(x²+100y²), choose the fixed gradient descent step that minimizes the worst-case single-step factor across its two eigenmodes. Compute that factor and give a coordinate transformation making both modes converge in one unit step.",
+      "answer": "The error factors are 1−α and 1−100α. The maximum magnitude is minimized when they have equal opposite values, yielding α=2/101 and factor 99/101. In coordinates z₁=x, z₂=10y, f=0.5(z₁²+z₂²), so the Hessian is the identity and a unit gradient step reaches zero. The change is equivalent to preconditioning the original gradient.",
+      "teach": "Explain how curvature controls the speed of gradient descent, and why a line search still needs a descent direction. Use a two-dimensional quadratic to support the explanation.",
+      "rubric": [
+        "Relates error factors to Hessian eigenvalues.",
+        "Uses equalized mode factors or a correct stability interval.",
+        "Explains the role of descent and coordinate scaling."
+      ],
+      "source": "https://relate.cs.illinois.edu/course/cs450-s26/"
+    },
+    {
+      "id": "interpolation",
+      "title": "Interpolation, splines, and node placement",
+      "minutes": 50,
+      "objectives": [
+        "Construct an interpolant in barycentric form.",
+        "Use the interpolation remainder and distinguish interpolation from fitting.",
+        "Select nodes or piecewise polynomials to manage oscillation."
+      ],
+      "reading": "Distinct nodes xᵢ determine a unique polynomial p of degree at most n matching n+1 function values. The barycentric evaluation p(x) = [Σ wᵢ yᵢ/(x−xᵢ)]/[Σ wᵢ/(x−xᵢ)] uses wᵢ = 1/Πⱼ≠ᵢ(xᵢ−xⱼ). At a node return its data value directly. For smooth f, the remainder is f(x)−p(x) = f⁽ⁿ⁺¹⁾(ξ) Π(x−xᵢ)/(n+1)!, with ξ in an interval containing the nodes and x. Even smooth data can lead to large errors on a high-degree equispaced grid. Chebyshev points cluster at interval ends and reduce worst-case growth.\n\nPiecewise cubic splines meet the data while matching first and second derivatives at internal knots. A natural spline sets endpoint second derivatives to zero. Interpolating noisy observations reproduces their noise at the nodes. If measurements are noisy, choose an approximation criterion such as least squares or penalized roughness.",
+      "example": "Interpolate f(x)=x³ at −1, 0, 2. The remainder is exactly (x+1)x(x−2), since the third derivative is 6. Subtracting it from x³ gives p(x)=x²+2x. At x=1, p(1)=3 and the signed error f(1)−p(1)=−2.",
+      "question": "Two sensors can be positioned within [−1,1] to infer a smooth function everywhere by linear interpolation. Given only |f″| ≤ M, compare the uniform error bound using nodes at ±1 with the bound using ±1/√2. Why might the endpoint choice still be preferable for reporting endpoint measurements?",
+      "answer": "The product term is x²−a² for symmetric nodes ±a. On [−1,1], its maximum magnitude is max(a²,1−a²). For a=1 the bound is M/2 and for a=1/√2 it is M/4. The latter is the minimax choice for the product, but treats interval endpoints as extrapolation and does not measure them directly. Exact data matching at endpoints can be a separate requirement.",
+      "teach": "Explain why choosing better nodes and switching to splines address different interpolation difficulties. State how you would handle exact or noisy observations.",
+      "rubric": [
+        "Uses the product term in the bound.",
+        "Connects node placement to growth and explains why splines localize degree.",
+        "Specifies whether data should be matched or smoothed."
+      ],
+      "source": "https://relate.cs.illinois.edu/course/cs450-s26/",
+      "lab": {
+        "prompt": "Evaluate the polynomial interpolating distinct nodes xs and values ys at x using barycentric weights. This exercise uses up to eight moderate-sized nodes. Return the data value directly when x equals a node.",
+        "starter": "function solve(xs, ys, x) {\n  // Implement the method here.\n  return 0;\n}",
+        "solution": "function solve(xs, ys, x) {\n  const node = xs.indexOf(x);\n  if (node >= 0) return ys[node];\n  let numerator = 0;\n  let denominator = 0;\n  for (let i = 0; i < xs.length; i++) {\n    let product = 1;\n    for (let j = 0; j < xs.length; j++) {\n      if (i !== j) product *= xs[i] - xs[j];\n    }\n    const term = 1 / (product * (x - xs[i]));\n    numerator += term * ys[i];\n    denominator += term;\n  }\n  return numerator / denominator;\n}",
+        "tests": [
+          {
+            "args": [
+              [
+                -1,
+                0,
+                2
+              ],
+              [
+                -1,
+                0,
+                8
+              ],
+              1
+            ],
+            "expected": 3
+          },
+          {
+            "args": [
+              [
+                -1,
+                0,
+                2
+              ],
+              [
+                -1,
+                0,
+                8
+              ],
+              2
+            ],
+            "expected": 8
+          },
+          {
+            "args": [
+              [
+                0,
+                2
+              ],
+              [
+                2,
+                4
+              ],
+              0.5
+            ],
+            "expected": 2.5
+          },
+          {
+            "args": [
+              [
+                3
+              ],
+              [
+                7
+              ],
+              -8
+            ],
+            "expected": 7
+          }
+        ]
+      }
+    },
+    {
+      "id": "differentiation",
+      "title": "Finite differences and noise amplification",
+      "minutes": 45,
+      "objectives": [
+        "Use Taylor expansions to derive finite difference formulas.",
+        "Compare forward and centered difference error.",
+        "Balance truncation error against rounding or measurement noise."
+      ],
+      "reading": "Taylor expansion gives the forward difference D₊(h)=[f(x+h)−f(x)]/h with leading error (h/2)f″(x). In the centered difference D₀(h)=[f(x+h)−f(x−h)]/(2h), the even powers cancel, leaving leading error (h²/6)f‴(x). These estimates assume sufficient smoothness. If each sampled value has an unknown absolute error at most ε, the centered difference can acquire error as large as ε/h. A bound Mh²/6+ε/h, where M bounds |f‴| across the stencil, describes why too small a step can hurt.\n\nFor data smooth enough to admit an even-power expansion, Richardson extrapolation uses (4D₀(h/2)−D₀(h))/3 to remove the h² term. It combines two estimates and can amplify numerical or measurement noise. Observed convergence under halving is evidence for the truncation model only while errors are above the noise floor.",
+      "example": "For f(x)=x³ at x=2, the exact derivative is 12. The centered difference is 12+h² exactly. With h=0.2 it gives 12.04, and with h=0.1 it gives 12.01. Richardson gives (4×12.01−12.04)/3=12.",
+      "question": "Two instruments estimate a centered derivative and have absolute sample uncertainties ε and 8ε. For the same fixed positive M, derive each instrument’s optimal h under the bound and find the factor by which the smaller achievable error bound grows.",
+      "answer": "Minimizing Mh²/6+ε/h gives Mh/3−ε/h²=0, so h*=(3ε/M)^(1/3). Eight times the noise doubles h*. At this optimum ε/h*=Mh*²/3, so the minimum is Mh*²/2, and doubling h increases the minimum fourfold. This calculation assumes both step sizes are feasible and M remains a valid bound over both stencils.",
+      "teach": "Explain how a log-log plot of absolute derivative error versus h could distinguish a truncation regime from a noise regime. Predict the slopes for the two terms of the centered-difference bound.",
+      "rubric": [
+        "Predicts +2 for the truncation term and −1 for the noise envelope.",
+        "Explains why the envelope need not equal individual observed errors.",
+        "Specifies smoothness and known-reference requirements for the experiment."
+      ],
+      "source": "https://relate.cs.illinois.edu/course/cs450-s26/"
+    },
+    {
+      "id": "quadrature",
+      "title": "Quadrature, refinement, and error estimates",
+      "minutes": 45,
+      "objectives": [
+        "Compute composite trapezoid and Simpson approximations.",
+        "Estimate discretization error from step doubling.",
+        "Recognize when a smooth-error model or sampling strategy fails."
+      ],
+      "reading": "Composite trapezoid integrates the linear interpolant panel by panel. On a fixed interval with a bounded second derivative the global error is O(h²). Composite Simpson uses pairs of equal panels with weights 1,4,2,…,4,1 and multiplier h/3. It is exact for cubics and has O(h⁴) global error if the fourth derivative is suitably bounded. Use an even number of panels.\n\nIf Q(h)=I+Chᵖ+o(hᵖ), the signed correction to Q(h/2) is approximately [Q(h/2)−Q(h)]/(2ᵖ−1). This is an asymptotic estimate, not a universal bound. Adaptive methods compare local estimates, refine where needed, and divide the tolerance across subintervals. Localized spikes or oscillations can escape every sampled point, so an independent check can matter.",
+      "example": "For f(x)=x⁴ on [0,1], Simpson with 2 and 4 panels gives 5/24≈0.2083333333 and 77/384≈0.2005208333. The difference is −1/128. Dividing by 15 gives −1/1920, the exact correction from the fine value to I=1/5.",
+      "question": "A trapezoid calculation on three successive grids gives 0.82, 0.805, and 0.80125. Infer the empirical order and the estimated remaining error of the finest result. Would matching these ratios prove the method resolves a narrow bump between all current grid points? Explain a concrete check.",
+      "answer": "The differences have magnitudes 0.015 and 0.00375, with ratio 4, yielding order log₂4=2. The correction to 0.80125 is −0.00375/3=−0.00125, giving extrapolated value 0.8. A bump between all sampled locations contributes zero to these quadrature samples. Test with independent shifted nodes or split the interval around candidate features and add model-informed samples there.",
+      "teach": "Describe how you would choose between high-order fixed quadrature and adaptive refinement for a function with a known localized feature.",
+      "rubric": [
+        "Uses smoothness and degree of exactness to inform the choice.",
+        "Explains sampling failure and a supplementary check.",
+        "Interprets the estimated correction with the correct sign or magnitude."
+      ],
+      "source": "https://relate.cs.illinois.edu/course/cs450-s26/",
+      "lab": {
+        "prompt": "Integrate f(x)=x^degree over [a,b] using composite Simpson with an even positive panel count n. Evaluate the weighted sum. The supplied bounds and powers are moderate.",
+        "starter": "function solve(degree, a, b, n) {\n  // Implement the method here.\n  return 0;\n}",
+        "solution": "function solve(degree, a, b, n) {\n  const h = (b - a) / n;\n  let total = a ** degree + b ** degree;\n  for (let i = 1; i < n; i++) {\n    const x = a + i * h;\n    total += (i % 2 ? 4 : 2) * x ** degree;\n  }\n  return (h / 3) * total;\n}",
+        "tests": [
+          {
+            "args": [
+              4,
+              0,
+              1,
+              2
+            ],
+            "expected": 0.20833333333333334
+          },
+          {
+            "args": [
+              4,
+              0,
+              1,
+              4
+            ],
+            "expected": 0.20052083333333334
+          },
+          {
+            "args": [
+              3,
+              0,
+              2,
+              6
+            ],
+            "expected": 4
+          },
+          {
+            "args": [
+              2,
+              -1,
+              1,
+              2
+            ],
+            "expected": 0.6666666666666666
+          },
+          {
+            "args": [
+              0,
+              3,
+              1,
+              4
+            ],
+            "expected": -2
+          }
+        ]
+      }
+    },
+    {
+      "id": "initial-value",
+      "title": "Initial value problems and stiffness",
+      "minutes": 55,
+      "objectives": [
+        "Derive Euler and midpoint updates for y′=f(t,y).",
+        "Use the scalar test equation to compare absolute stability.",
+        "Choose a method based on accuracy and time scales."
+      ],
+      "reading": "Forward Euler advances yₙ₊₁=yₙ+h f(tₙ,yₙ). The explicit midpoint method first evaluates a half-step state with Euler, then uses its slope over the full step. Under standard smoothness and stability assumptions, Euler has global error O(h) and midpoint O(h²) on a fixed finite interval. Backward Euler uses the unknown next state in the slope and generally requires a solve at every step.\n\nFor y′=λy, forward Euler has amplification R(z)=1+z and backward Euler has R(z)=1/(1−z), where z=hλ. Absolute stability requires |R(z)|≤1. For real λ<0, forward Euler needs h|λ|≤2, with strict inequality for decay. Decaying fast modes can force explicit steps far smaller than needed to track slow dynamics. This is a practical signature of stiffness. Implicit stability permits larger steps, but the step must still resolve features important to the output.",
+      "example": "For λ=−20 and h=0.12, z=−2.4. Forward Euler amplifies by −1.4 per step and grows in magnitude. Backward Euler amplifies by 1/3.4≈0.2941. The true one-step factor is exp(−2.4)≈0.09072. Backward Euler is stable at this step, yet the decay during that step is poorly resolved.",
+      "question": "For y₁′=−y₁ and y₂′=−500y₂, the desired output is y₁(1) but roundoff can inject a small component in y₂. Compare forward and backward Euler at h=0.02. Compute both amplification factors for each method. Suggest a direct check for accuracy in the desired output.",
+      "answer": "Forward Euler gives (0.98,−9) and backward Euler gives (1/1.02,1/11). The explicit fast mode grows in magnitude, while the implicit fast mode decays. For the slow output compare y₁(1)=y₁(0)exp(−1) with the numerical value or halve h and check the expected first-order change. Also monitor fast-mode magnitude if later coupling could affect y₁.",
+      "teach": "Teach the difference between consistency, convergence, and absolute stability. Explain why an implicit method permits larger stable steps without guaranteeing fine resolution.",
+      "rubric": [
+        "States a stability function and its regime accurately.",
+        "Distinguishes step accuracy from damping and stability.",
+        "Identifies a refinement check with the same final time."
+      ],
+      "source": "https://relate.cs.illinois.edu/course/cs450-s26/",
+      "lab": {
+        "prompt": "Advance y′=λy by n steps of the explicit midpoint method from y0. Use the midpoint predictor and then its slope. Return the final scalar value.",
+        "starter": "function solve(lambda, h, n, y0) {\n  // Implement the method here.\n  return 0;\n}",
+        "solution": "function solve(lambda, h, n, y0) {\n  let y = y0;\n  for (let step = 0; step < n; step++) {\n    const midpoint = y + (h / 2) * lambda * y;\n    y += h * lambda * midpoint;\n  }\n  return y;\n}",
+        "tests": [
+          {
+            "args": [
+              -2,
+              0.25,
+              1,
+              1
+            ],
+            "expected": 0.625
+          },
+          {
+            "args": [
+              -2,
+              0.25,
+              2,
+              1
+            ],
+            "expected": 0.390625
+          },
+          {
+            "args": [
+              4,
+              0.25,
+              1,
+              2
+            ],
+            "expected": 5
+          },
+          {
+            "args": [
+              1,
+              0.1,
+              0,
+              7
+            ],
+            "expected": 7
+          }
+        ]
+      }
+    },
+    {
+      "id": "boundary-value",
+      "title": "Boundary value problems and banded solves",
+      "minutes": 50,
+      "objectives": [
+        "Discretize a two-point boundary value problem.",
+        "Move known boundary data into the right-hand side.",
+        "Compare a finite-difference solve with shooting and verify observed order."
+      ],
+      "reading": "A boundary value problem prescribes data at different points. For −u″=f on [0,1] with Dirichlet endpoints, substituting the centered second derivative at interior nodes gives (2uᵢ−uᵢ₋₁−uᵢ₊₁)/h²=fᵢ. The known endpoints contribute positively to the first and last right-hand-side entries. The resulting tridiagonal matrix is symmetric positive definite and can be solved in O(n) work with a tridiagonal factorization.\n\nShooting treats a missing initial slope as a parameter and solves for the endpoint mismatch. It can be convenient when the initial value solves are well behaved, but can be sensitive when an unstable IVP mode grows across the interval. A manufactured smooth solution with derived forcing and boundary data helps verify the full boundary treatment and grid order.",
+      "example": "For −u″=2, u(0)=0 and u(1)=1, choose h=1/3. After multiplying by h², the equations are 2u₁−u₂=2/9 and −u₁+2u₂=11/9. They give u₁=5/9 and u₂=8/9, equal to the exact u(x)=2x−x² at interior nodes because this stencil differentiates quadratics exactly.",
+      "question": "Use u(x)=x⁴ for a manufactured solution of −u″=f on [0,1]. Give f and the endpoints, compute the discrete solution at x=0.5 on the h=0.5 grid, and explain why the numerical midpoint is high or low. What refinement evidence should you expect?",
+      "answer": "Here f=−12x² and the endpoints are 0 and 1. The equation is 2u₁=(0.5)²(−3)+1=1/4, giving u₁=1/8 while the exact midpoint is 1/16. The negative discrete second derivative applied to x⁴ equals f−2h². The discrete error solves positive forcing 2h² with zero endpoints. Its exact grid values are h²x(1−x), since the stencil is exact on that quadratic. Thus the midpoint error decreases by a factor of four on each halving.",
+      "teach": "Explain why verifying an interior stencil on a quadratic cannot certify a complete BVP implementation. Design a manufactured test for boundary handling and observed convergence.",
+      "rubric": [
+        "Provides nonzero boundary data to exercise right-hand-side assembly.",
+        "Uses a smooth solution whose truncation error is nonzero.",
+        "Compares errors or refinement differences over multiple grids."
+      ],
+      "source": "https://relate.cs.illinois.edu/course/cs450-s26/"
+    },
+    {
+      "id": "partial-differential",
+      "title": "Diffusion, sparse operators, and stability",
+      "minutes": 60,
+      "objectives": [
+        "Derive a semidiscrete heat equation from a spatial stencil.",
+        "Compute the forward Euler stability restriction.",
+        "Choose a sparse solver and distinguish algebraic, temporal, and spatial errors."
+      ],
+      "reading": "Discretizing uₜ=αuₓₓ in space on a uniform grid with zero Dirichlet data gives U′=−αK U, where K has diagonal 2/h² and neighboring entries −1/h². Explicit Euler gives the interior update Uᵢ,next=rUᵢ₋₁+(1−2r)Uᵢ+rUᵢ₊₁ with r=αΔt/h². When 0≤r≤1/2 the update averages its neighbors and satisfies a discrete maximum principle. Fourier analysis on a uniform periodic grid gives amplification 1−4r sin²(θ/2), with |R|≤1 for every wave number when r≤1/2.\n\nBackward Euler solves (I+αΔt K)U_next=U. The matrix is symmetric positive definite. In one dimension use a tridiagonal solve. In two or more dimensions, conjugate gradients can exploit a sparse matrix or stencil application. CG minimizes error in the matrix energy norm over expanding Krylov spaces and benefits from preconditioning that narrows the spectrum. Solve to a tolerance that keeps algebraic error below the time and space errors verified by refinement.",
+      "example": "With α=0.2, h=0.1, and Δt=0.02, r=0.4. For adjacent old values (1,3,0), the new center is 0.4×1+0.2×3+0.4×0=1. At Δt=0.03, r=0.6 and the periodic alternating mode is multiplied by 1−4r=−1.4, so small grid-scale oscillations grow.",
+      "question": "A simulation on a periodic grid halves h but leaves Δt unchanged. Before refinement r=0.3. Compute the new r and the growth factor of the alternating mode on an even grid. How should Δt change to preserve the old r? Propose a refinement plan that helps distinguish spatial and temporal error.",
+      "answer": "The new r is 1.2 and the alternating factor is 1−4×1.2=−3.8. Divide Δt by four to preserve r=0.3. Since that coupled refinement makes the leading O(Δt) and O(h²) errors scale together, also refine Δt at fixed h until the time differences are small. Then use a fine enough Δt on multiple h values, or an independently verified time reference, to estimate spatial convergence.",
+      "teach": "Explain the tradeoff between handling diffusion with many cheap explicit steps and fewer implicit sparse solves. Include where stiffness comes from as the mesh is refined.",
+      "rubric": [
+        "Shows how r changes under mesh refinement.",
+        "Explains the role of the largest spatial eigenvalues.",
+        "Compares time-step work and matrix-solve work with an independent error check."
+      ],
+      "source": "https://relate.cs.illinois.edu/course/cs450-s26/",
+      "lab": {
+        "prompt": "Return the value at index i after one explicit diffusion step on a periodic array. Use old values at all three stencil points. The grid has at least three entries.",
+        "starter": "function solve(u, r, i) {\n  // Implement the method here.\n  return 0;\n}",
+        "solution": "function solve(u, r, i) {\n  const left = u[(i + u.length - 1) % u.length];\n  const right = u[(i + 1) % u.length];\n  return r * left + (1 - 2 * r) * u[i] + r * right;\n}",
+        "tests": [
+          {
+            "args": [
+              [
+                1,
+                3,
+                0
+              ],
+              0.4,
+              1
+            ],
+            "expected": 1
+          },
+          {
+            "args": [
+              [
+                5,
+                5,
+                5
+              ],
+              0.5,
+              0
+            ],
+            "expected": 5
+          },
+          {
+            "args": [
+              [
+                1,
+                -1,
+                1,
+                -1
+              ],
+              0.5,
+              0
+            ],
+            "expected": -1
+          },
+          {
+            "args": [
+              [
+                3,
+                0,
+                0,
+                2
+              ],
+              0.25,
+              0
+            ],
+            "expected": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "fourier-supplement",
+      "title": "Fourier supplement: FFT and spectral checks",
+      "minutes": 45,
+      "objectives": [
+        "Interpret DFT coefficients and grid frequencies.",
+        "Explain radix-2 even/odd recursion.",
+        "Detect aliasing and choose padding for linear convolution."
+      ],
+      "reading": "For N equally spaced samples, define Xₖ=Σⱼ xⱼ exp(−2πijk/N), with the inverse using positive sign and 1/N scaling. The even- and odd-indexed subsequences each have an N/2-point transform. Combine them as Xₖ=Eₖ+ω_N^kOₖ and X[k+N/2]=Eₖ−ω_N^kOₖ for 0≤k<N/2, where ω_N=exp(−2πi/N). The recursion takes O(N log N) work for powers of two.\n\nSamples cannot distinguish integer frequencies that differ by N. This aliasing is a property of sampling, and computing the transform faster leaves it unchanged. Products of DFTs followed by an inverse give circular convolution. For sequences of lengths m and n, pad both to at least m+n−1 to prevent wraparound in linear convolution.",
+      "example": "For x=(1,2,0,−1), the length-two transforms of the even and odd subsequences are E=(1,1) and O=(1,3). Combine with ω₄=−i to get X=(2,1−3i,0,1+3i). The zero-frequency bin equals the sample sum, and conjugate pairs follow because the data are real.",
+      "question": "A periodic sensor takes eight samples at tⱼ=j/8 over one period. Its signal is cos(2π·6t). Identify the observable sampled frequency and the nonzero DFT coefficients. How could the experiment distinguish a true frequency of 6 from the alias?",
+      "answer": "The samples are cos(2π·6j/8)=cos(2π·2j/8), since 6≡−2 modulo 8 and cosine is even. The unnormalized DFT is nonzero only at bins 2 and 6, each with coefficient 4. Retake 16 equally spaced samples over the same period so that 2 and 6 occupy distinct physical frequency bins below Nyquist, assuming the source is appropriately band-limited or filtered.",
+      "teach": "Explain the difference between padding a zero-padded FFT for convolution and collecting more actual samples to distinguish two plausible frequencies.",
+      "rubric": [
+        "Uses the period and bin convention consistently.",
+        "Explains circular wraparound and gives the sufficient padding length.",
+        "Connects aliasing to actual sampling rather than the transform algorithm."
+      ],
+      "source": "https://siebelschool.illinois.edu/academics/courses/CS450-120258"
+    },
+    {
+      "id": "diffusion-capstone",
+      "title": "Capstone: calibrate and verify a diffusion model",
+      "minutes": 85,
+      "objectives": [
+        "Estimate diffusivity from multiple noisy observations.",
+        "Use a manufactured spectral solution to verify the spatial and temporal discretizations.",
+        "Report a predictive error budget with data and discretization effects."
+      ],
+      "reading": "Consider uₜ=αuₓₓ on [0,1], with zero Dirichlet endpoints and u(x,0)=sin(πx). The continuum solution is exp(−απ²t)sin(πx). At the midpoint, the signal is m(t)=exp(−απ²t). For proportional measurement errors that are small, a fit of log(m) versus t with a fixed zero intercept is a sensible simple model. Equal absolute measurement errors behave differently after the log, since a change δm gives δlog(m)≈δm/m. In that case late small readings carry larger log-domain error, and fitting the original amplitudes or weighting the logs deserves consideration.\n\nThe same sampled sine is an eigenvector of the discrete Dirichlet Laplacian, with positive eigenvalue λₕ=4sin²(πh/2)/h² of −∂ₓₓ. Compare the continuum amplitude with the semidiscrete exp(−αλₕt) to isolate spatial error. Compare backward Euler with exp(−αλₕt) at fixed h to isolate time error. A numerical fit that substitutes the discrete forward model can absorb systematic spatial and temporal error into α, so verify the discretization before using it to infer physical parameters.",
+      "example": "At t=0.5,1 suppose midpoint readings are 0.8,0.64. They agree with α=−2log(0.8)/π²≈0.04522. The predicted midpoint at t=1.5 is 0.512. For h=0.5, λₕ=8, so the discrete-space solution at t=1 is exp(−8α)≈0.69646, above the continuum 0.64. With backward Euler and Δt=0.5 it is (1+4α)⁻²≈0.71712. The separation of references exposes both sources of bias.",
+      "question": "An experiment starts with unit midpoint amplitude and reports noisy readings 0.82 and 0.65 at t=0.5 and 1. Compute the fixed-intercept log least-squares estimate of α and predict the midpoint at t=1.5. Derive the exact midpoint amplification after n backward Euler steps on a grid with h=1/M for even M. Specify a verification run that separates spatial and time convergence, and explain why numerical stability alone cannot validate the fit.",
+      "answer": "Set s=Σ tⱼ log(mⱼ)/Σ tⱼ². Here s=[0.5log(0.82)+log(0.65)]/1.25≈−0.42401 and α=−s/π²≈0.04296. The prediction is exp(1.5s)≈0.5294. Each step multiplies the discrete sine by 1/(1+αλₕΔt), so its midpoint is (1+αλₕΔt)⁻ⁿ. At fixed h, halve Δt and compare against exp(−αλₕT), expecting factor two in the asymptotic region. Then compare exp(−αλₕT) with exp(−απ²T) on successively halved grids, expecting factor four. Stability guarantees damping here, but the damping rate can be inaccurate. Report sensitivity to measurement perturbations and compare the prediction with an independent later reading.",
+      "teach": "Present a short verification report with the fitted value, a held-out prediction, two refinement sequences, and a description of how measurement noise propagates into log amplitudes. Explain which evidence establishes correctness of the implementation and which tests the physical model.",
+      "rubric": [
+        "Fits α from the declared objective and gives a reproducible prediction.",
+        "Derives the discrete eigenvalue and backward Euler amplitude.",
+        "Separates spatial and temporal errors with appropriate references and expected orders.",
+        "Connects uncertainty and independent observations to model adequacy."
+      ],
+      "source": "https://relate.cs.illinois.edu/course/cs450-s26/",
+      "lab": {
+        "prompt": "For the sinusoidal diffusion mode, return the midpoint after n backward Euler steps. Inputs are diffusivity alpha, even interval count M, step dt, and nonnegative integer n.",
+        "starter": "function solve(alpha, M, dt, n) {\n  // Implement the method here.\n  return 0;\n}",
+        "solution": "function solve(alpha, M, dt, n) {\n  const h = 1 / M;\n  const eigenvalue = 4 * Math.sin(Math.PI * h / 2) ** 2 / h ** 2;\n  return Math.exp(-n * Math.log1p(alpha * dt * eigenvalue));\n}",
+        "tests": [
+          {
+            "args": [
+              0.25,
+              2,
+              0.5,
+              3
+            ],
+            "expected": 0.125
+          },
+          {
+            "args": [
+              0.5,
+              2,
+              0.25,
+              2
+            ],
+            "expected": 0.25
+          },
+          {
+            "args": [
+              0.125,
+              4,
+              0.25,
+              2
+            ],
+            "expected": 0.5982389489588726
+          },
+          {
+            "args": [
+              0,
+              2,
+              0.5,
+              50
+            ],
+            "expected": 1
+          },
+          {
+            "args": [
+              0.25,
+              10,
+              0.5,
+              0
+            ],
+            "expected": 1
+          }
+        ]
+      }
+    }
+  ]
+}

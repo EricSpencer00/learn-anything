@@ -1,0 +1,648 @@
+{
+  "id": "cs555",
+  "title": "Numerical Methods for PDEs",
+  "code": "CS 555",
+  "summary": "Analyze stability, conservation, and convergence in finite differences, finite volumes, and finite elements. Design independent verification experiments that connect the PDE, the discretization, and the solver.",
+  "sources": [
+    {
+      "title": "Illinois RELATE CS 555 Spring 2026 syllabus and lectures",
+      "url": "https://relate.cs.illinois.edu/course/cs555-s26/"
+    },
+    {
+      "title": "Illinois RELATE CS 555 Spring 2024 syllabus and lectures",
+      "url": "https://relate.cs.illinois.edu/course/cs555-s24/"
+    }
+  ],
+  "modules": [
+    {
+      "id": "poisson-stencils",
+      "title": "Elliptic problems and finite differences",
+      "minutes": 60,
+      "objectives": [
+        "Choose boundary and initial data for elliptic, parabolic, and hyperbolic model equations.",
+        "Derive the truncation error of the centered Poisson stencil.",
+        "Convert a local residual bound into a global solution bound."
+      ],
+      "reading": "Poisson’s equation −u″=f has no evolution variable. Heat uₜ=κuₓₓ requires initial data and spatial boundary data. Scalar transport uₜ+auₓ=0 on an interval requires initial data and incoming boundary data, at the left boundary for a>0. For Poisson, Taylor expansions about xᵢ give (−uᵢ₋₁+2uᵢ−uᵢ₊₁)/h² = −u″(xᵢ) − h²u⁽⁴⁾(xᵢ)/12 + O(h⁴) for sufficiently smooth u. If U solves AₕU=f and u⁎ is the exact nodal vector, then Aₕ(U−u⁎)=f−Aₕu⁎. With homogeneous error at Dirichlet nodes, the discrete comparison principle and the barrier b=x(1−x)/2, which satisfies Aₕb=1 exactly, imply ‖U−u⁎‖∞≤‖f−Aₕu⁎‖∞/8 on [0,1].",
+      "example": "Choose u=x⁴ on [0,1] with boundary values 0 and 1 and f=−12x². Its nodal residual Aₕu⁎−f equals −2h² exactly. The numerical error is 2h²b=h²x(1−x). At h=1/4, the largest error is 1/64 at x=1/2. At h=1/8 it is 1/256.",
+      "question": "Switch the exact solution to u=x³−x. What happens to the computed order of convergence if you use only nodal error? How would you redesign the experiment?",
+      "answer": "The stencil differentiates cubic polynomials exactly and the imposed endpoint values agree with u, so U matches u at every node in exact arithmetic. The nodal order log₂(Eₕ/Eₕ/₂) is undefined when both errors are zero and unreliable when both are roundoff. Choose a smooth solution with nonzero fourth derivative, for example x⁴ with its own forcing and endpoints, and compare at least three grids. If measuring an interpolated solution between nodes, document that the interpolation error also enters.",
+      "teach": "Explain the chain from a Taylor remainder to a global bound. Point to the equation satisfied by the error and explain why a discrete barrier supplies an inverse bound.",
+      "rubric": [
+        "Separates nodal residual from nodal solution error.",
+        "Uses the same boundary conditions for the exact and discrete problem.",
+        "Explains why exactness on cubics can invalidate a refinement test."
+      ],
+      "source": "https://relate.cs.illinois.edu/course/cs555-s26/",
+      "lab": {
+        "prompt": "Return the discrete −u″ using three consecutive nodal values and positive spacing h.",
+        "starter": "function solve(left, center, right, h) {\n  // Implement the method described above.\n  return NaN;\n}",
+        "tests": [
+          {
+            "args": [
+              1,
+              0,
+              1,
+              0.5
+            ],
+            "expected": -8
+          },
+          {
+            "args": [
+              1,
+              2,
+              3,
+              0.25
+            ],
+            "expected": 0
+          },
+          {
+            "args": [
+              0,
+              1,
+              0,
+              0.25
+            ],
+            "expected": 32
+          }
+        ],
+        "solution": "function solve(left, center, right, h) {\n  return (2 * center - left - right) / (h * h);\n}"
+      }
+    },
+    {
+      "id": "tensor-products",
+      "title": "Tensor products, eigenmodes, and computational cost",
+      "minutes": 65,
+      "objectives": [
+        "Diagonalize the Dirichlet second difference using discrete sine modes.",
+        "Build a rectangular-grid Laplacian as a Kronecker sum.",
+        "Estimate storage and work in terms of grid size and dimension."
+      ],
+      "reading": "On n interior points in one dimension with endpoints fixed to zero, the positive second difference has eigenvectors vₖ(i)=sin(ikπ/(n+1)) and eigenvalues λₖ=4 sin²(kπ/[2(n+1)])/h². If x indices are contiguous, the rectangular operator is Iᵧ⊗Aₓ+Aᵧ⊗Iₓ. A product of 1D eigenvectors is an eigenvector with eigenvalue λₓ+λᵧ. Fast sine transforms diagonalize this constant-coefficient rectangular problem in O(N log N) time for N degrees of freedom. Stencil storage and matrix-vector work scale as O(dN) in d dimensions, whereas dense elimination would take O(N³) operations. Transform diagonalization relies on the operator and boundaries separating.",
+      "example": "Take nₓ=3 on [0,1] and nᵧ=1 on [0,2]. Then hₓ=1/4, hᵧ=1. The (2,1) eigenvalue is 64 sin²(π/4)+4 sin²(π/4)=34. If the forcing is three times that product sine mode, the discrete solution is 3/34 times the mode by linearity.",
+      "question": "On a fixed rectangle, halve hₓ while retaining hᵧ. Explain how the extremal eigenvalues and conditioning respond. What changes if a generic variable diffusion coefficient couples x and y?",
+      "answer": "The lowest x eigenvalue approaches a finite continuum value as hₓ shrinks. The maximum x eigenvalue approaches 4/hₓ², so its leading contribution grows by a factor of four. The y contributions stay fixed. Thus the condition number grows, with asymptotic scaling Θ(hₓ⁻²) under continued x refinement. With a generic coupled coefficient the sine-product eigenvectors no longer diagonalize the operator. The local sparse stencil remains available, and the constant-coefficient operator can be tested as a preconditioner.",
+      "teach": "Draw the dependency between index order, Kronecker factors, and the product sine eigenvectors. Count work for a stencil pass and for a direct sine-transform solve.",
+      "rubric": [
+        "Uses sum eigenvalues with the correct spacings.",
+        "Separates the high- and low-frequency scaling.",
+        "States what separability supplies to a fast direct solve."
+      ],
+      "source": "https://relate.cs.illinois.edu/course/cs555-s26/",
+      "lab": {
+        "prompt": "Return the positive Poisson eigenvalue for a product sine mode with 1-based wave numbers kx and ky, nx and ny interior points, and spacings hx and hy.",
+        "starter": "function solve(nx, ny, kx, ky, hx, hy) {\n  // Implement the method described above.\n  return NaN;\n}",
+        "tests": [
+          {
+            "args": [
+              3,
+              1,
+              2,
+              1,
+              0.25,
+              1
+            ],
+            "expected": 34
+          },
+          {
+            "args": [
+              1,
+              1,
+              1,
+              1,
+              0.5,
+              0.5
+            ],
+            "expected": 16
+          },
+          {
+            "args": [
+              1,
+              3,
+              1,
+              2,
+              2,
+              0.5
+            ],
+            "expected": 8.5
+          }
+        ],
+        "solution": "function solve(nx, ny, kx, ky, hx, hy) {\n  const x = 2 * Math.sin(kx * Math.PI / (2 * (nx + 1))) / hx;\n  const y = 2 * Math.sin(ky * Math.PI / (2 * (ny + 1))) / hy;\n  return x * x + y * y;\n}"
+      }
+    },
+    {
+      "id": "heat-time",
+      "title": "Stiff time integration for diffusion",
+      "minutes": 65,
+      "objectives": [
+        "Apply stability functions to method-of-lines eigenvalues.",
+        "Compare A-stability and strong stiff-mode damping.",
+        "Count spatial solves and separate temporal from spatial convergence."
+      ],
+      "reading": "For U′=−κAₕU, each eigenmode evolves with z=−κλΔt. Forward Euler R(z)=1+z has stability interval [−2,0] on the real axis. Backward Euler R(z)=1/(1−z) and Crank–Nicolson R(z)=(1+z/2)/(1−z/2) are A-stable. Backward Euler sends very stiff components toward zero in one step. Crank–Nicolson sends R toward −1, so unresolved oscillations can persist with alternating sign. Forward Euler costs a stencil evaluation per step. Backward Euler and Crank–Nicolson involve a shifted solve, whose factorization can be reused for fixed Δt and a static operator. Explicit RK4 extends real-axis stability to roughly −2.785 yet retains an O(h²) diffusion step limit. BDF methods trade one solve per step for multiple time levels and require startup values. Exponential integration reproduces linear modal evolution exactly if the matrix exponential action is evaluated exactly.",
+      "example": "For a mode with κλ=640 and Δt=1/40, z=−16. Forward Euler gives −15, backward Euler 1/17≈0.0588, Crank–Nicolson −7/9≈−0.7778, and exact evolution e⁻¹⁶≈1.13×10⁻⁷. Two backward Euler half steps cover the same time and damp the mode by 1/81.",
+      "question": "A Crank–Nicolson simulation with a discontinuous start exhibits alternating grid-scale modes despite stable step sizes. Propose and quantify a startup change at z=−40. How would you still measure the time order?",
+      "answer": "Take two backward Euler half steps over the first full step, then switch to Crank–Nicolson. The startup amplification is (1+20)⁻²=1/441, versus −19/21 for one full Crank–Nicolson step. The latter has magnitude near one. Measure at a fixed positive time on a sufficiently resolved spatial grid, halve the timestep, compare against a semidiscrete or very fine temporal reference, and monitor the startup treatment on every run. Smooth-data benchmarks should also be used to verify formal second order.",
+      "teach": "Describe two stable methods using one low- and one high-frequency mode. Explain why equal stability verdicts can predict very different data.",
+      "rubric": [
+        "Computes signed amplification for both methods.",
+        "Connects diffusion stiffness to h⁻².",
+        "Proposes a temporal study which avoids a spatial-error plateau."
+      ],
+      "source": "https://relate.cs.illinois.edu/course/cs555-s26/",
+      "lab": {
+        "prompt": "Return a single time-step amplification. method is one of FE, BE, or CN and z is a real nonpositive argument.",
+        "starter": "function solve(method, z) {\n  // Implement the method described above.\n  return NaN;\n}",
+        "tests": [
+          {
+            "args": [
+              "FE",
+              -1.5
+            ],
+            "expected": -0.5
+          },
+          {
+            "args": [
+              "BE",
+              -15
+            ],
+            "expected": 0.0625
+          },
+          {
+            "args": [
+              "CN",
+              -6
+            ],
+            "expected": -0.5
+          },
+          {
+            "args": [
+              "CN",
+              0
+            ],
+            "expected": 1
+          }
+        ],
+        "solution": "function solve(method, z) {\n  if (method === \"FE\") return 1 + z;\n  if (method === \"BE\") return 1 / (1 - z);\n  return (1 + z / 2) / (1 - z / 2);\n}"
+      }
+    },
+    {
+      "id": "split-diffusion",
+      "title": "Multidimensional diffusion and ADI",
+      "minutes": 55,
+      "objectives": [
+        "Derive an explicit diffusion limit on anisotropic grids.",
+        "Explain directional implicit solves and splitting assumptions.",
+        "Detect when a new operator calls for a fresh splitting analysis."
+      ],
+      "reading": "For uₜ=κ(uₓₓ+uᵧᵧ), forward Euler on a rectangular grid uses weights rₓ=κΔt/hₓ² and rᵧ=κΔt/hᵧ². A convenient sufficient stability and monotonicity bound is rₓ+rᵧ≤1/2. For a homogeneous, separable semidiscrete problem U′=(Lₓ+Lᵧ)U, the Peaceman–Rachford ADI step solves (I−ΔtLₓ/2)V=(I+ΔtLᵧ/2)Uⁿ and (I−ΔtLᵧ/2)Uⁿ⁺¹=(I+ΔtLₓ/2)V. Each directional solve uses independent tridiagonal systems. For commuting symmetric negative semidefinite factors, product modes give the amplification R_CN(Δtλₓ)R_CN(Δtλᵧ). The derivation for homogeneous data avoids additional boundary-stage terms.",
+      "example": "Take κ=2, hₓ=1/10 and hᵧ=1/20. A sufficient explicit limit is Δt≤1/[4(100+400)]=1/2000. For one product mode with directional z values −2 and −10, the ADI step has gain 0·(−2/3)=0. An unsplit Crank–Nicolson step sees z=−12 and gives −5/7. Both are second-order time approximations under the stated smooth, fixed-operator conditions, while this large step probes outside the small-z expansion.",
+      "question": "Suppose the diffusion coefficient varies with both x and y and the boundary temperature varies with time. Which parts of your ADI argument need revisiting, and how would you test the resulting implementation?",
+      "answer": "The directional operators generally fail to commute, so product sine modes and multiplication of scalar stability factors cannot establish stability. Stage boundary values can introduce splitting defects and order reduction. Derive the actual stage equations including boundary lifts, verify time order against a semidiscrete reference, check a manufactured variable-coefficient problem, and compare with an unsplit method while varying Δt at fixed spatial grid. Document the coefficient placement and boundary values used in both stages.",
+      "teach": "Explain why ADI lowers the cost per implicit step and identify exactly where product-mode reasoning enters the proof.",
+      "rubric": [
+        "Gives the anisotropic explicit bound.",
+        "Explains the directional solves.",
+        "Identifies commutation and time-dependent boundary treatment as separate issues."
+      ],
+      "source": "https://relate.cs.illinois.edu/course/cs555-s26/"
+    },
+    {
+      "id": "advection-modes",
+      "title": "Advection, CFL, and modified equations",
+      "minutes": 70,
+      "objectives": [
+        "Compute von Neumann amplification for centered and upwind schemes.",
+        "Distinguish amplitude damping from phase error.",
+        "Derive leading artificial viscosity at fixed Courant number."
+      ],
+      "reading": "For periodic advection uₜ+auₓ=0 with a>0 and ν=aΔt/h, upwind forward Euler has G(θ)=1−ν+νe⁻ⁱᶿ. The scheme is a convex average for 0≤ν≤1. Centered forward Euler has G=1−iνsin θ, whose modulus exceeds one for modes with ν sin θ≠0. Lax–Wendroff adds a second difference to give G=1−iνsin θ+ν²(cos θ−1), stable for |ν|≤1. Phase shift per step is arg G, compared with exact −νθ, while |G| controls amplitude. Matching the leading Taylor terms of the upwind update and substituting uₜₜ=a²uₓₓ gives the modified equation uₜ+auₓ=(ah/2)(1−ν)uₓₓ+O(h²) at fixed ν for smooth waves.",
+      "example": "At ν=1/2 and θ=π/2, upwind gives (1−i)/2, with modulus 1/√2 and phase −π/4. Lax–Wendroff gives (3−2i)/4, with modulus √13/4 and phase −arctan(2/3)≈−0.588. The exact phase is −π/4. On a uniform periodic grid at ν=1 the upwind update shifts the data by exactly one cell.",
+      "question": "A periodic wave packet shifts the correct distance but loses half its peak height. Is the evidence sufficient to infer phase accuracy? Design a Fourier-mode diagnostic that can distinguish errors.",
+      "answer": "The packet location provides limited information about modal phase or group velocity, and the peak can change through damping or phase cancellation. Run individual sine/cosine pairs or complex modes at several θ values. Measure the complex coefficient ratio after one step, compare |G| with 1, and compare unwrapped arg G to −νθ. Estimate the slope of numerical phase versus θ in the packet’s band to diagnose propagation of its envelope.",
+      "teach": "Use one mode where upwind is damped and one where it is exact. Predict both changes in phase and amplitude before computing.",
+      "rubric": [
+        "Derives the amplification factors from a Fourier ansatz.",
+        "Uses exact phase and amplitude as separate references.",
+        "Explains how the modified-equation viscosity depends on the Courant number."
+      ],
+      "source": "https://relate.cs.illinois.edu/course/cs555-s26/",
+      "lab": {
+        "prompt": "Advance the value at a specified 0-based index one forward-Euler upwind step with a>0 and periodic neighbors. Return only that updated value.",
+        "starter": "function solve(values, index, courant) {\n  // Implement the method described above.\n  return NaN;\n}",
+        "tests": [
+          {
+            "args": [
+              [
+                2,
+                0,
+                6
+              ],
+              0,
+              0.25
+            ],
+            "expected": 3
+          },
+          {
+            "args": [
+              [
+                2,
+                0,
+                6
+              ],
+              1,
+              0.75
+            ],
+            "expected": 1.5
+          },
+          {
+            "args": [
+              [
+                2,
+                0,
+                6
+              ],
+              2,
+              1
+            ],
+            "expected": 0
+          },
+          {
+            "args": [
+              [
+                7
+              ],
+              0,
+              0.3
+            ],
+            "expected": 7
+          }
+        ],
+        "solution": "function solve(values, index, courant) {\n  const left = (index + values.length - 1) % values.length;\n  return (1 - courant) * values[index] + courant * values[left];\n}"
+      }
+    },
+    {
+      "id": "finite-volume",
+      "title": "Conservation, Godunov fluxes, and shock speeds",
+      "minutes": 75,
+      "objectives": [
+        "Derive a finite-volume update from integral conservation.",
+        "Compute Burgers shock and rarefaction fluxes.",
+        "Audit global mass on nonuniform grids."
+      ],
+      "reading": "For uₜ+f(u)ₓ=0, integrate over each cell. Its mean evolves by Uⱼ⁺=Uⱼ−Δt(F_right−F_left)/Δxⱼ. Neighboring cells must use the identical interface flux. Summing ΔxⱼUⱼ over the grid telescopes to the boundary fluxes. Godunov’s scalar flux samples the entropy Riemann solution at x/t=0. For Burgers f(u)=u²/2, left>right gives a shock of speed (left+right)/2. Choose the upstream state according to the shock speed. For left≤right, use the left state if both states are nonnegative and the right state if both are nonpositive. When the fan straddles zero the interface value is zero.",
+      "example": "Use three periodic cells of widths (1,2,1), means (2,−1,0), and Δt=1/5. The oriented interface fluxes from successive cells are F₁₂=2, F₂₃=0, F₃₁=0. The new means are (1.6,−0.8,0), giving weighted mass 1.6−1.6=0, equal to the initial 2−2. The unweighted sum changes from 1 to 0.8.",
+      "question": "A programmer discretizes Burgers as uₜ+u uₓ=0 by upwinding a product independently in each cell. The total mass drifts and transonic shocks move incorrectly. What invariant and speed would you test using states (3,−1), and what interface formulation repairs the defect?",
+      "answer": "For a periodic grid, test weighted mass ΣΔxⱼUⱼ against its initial value. On an open single-shock benchmark, account for net prescribed boundary flux. The Rankine–Hugoniot speed for (3,−1) is (4.5−0.5)/(3−(−1))=1. The shock moves right, so the Godunov face flux is 4.5. Compute the numerical flux once per face and apply it with opposite signs to adjacent cells. Use an entropy-consistent Riemann flux to handle both shocks and transonic fans.",
+      "teach": "Track one face contribution through both of its adjacent cells. Explain why changing cell widths affects the means yet preserves cancellation of mass.",
+      "rubric": [
+        "Writes the weighted conservation identity.",
+        "Identifies the correct entropy solution at a transonic interface.",
+        "Computes the shock speed and outgoing flux."
+      ],
+      "source": "https://relate.cs.illinois.edu/course/cs555-s24/",
+      "lab": {
+        "prompt": "Return the Godunov numerical flux for scalar Burgers at the interface between left and right cell states.",
+        "starter": "function solve(left, right) {\n  // Implement the method described above.\n  return NaN;\n}",
+        "tests": [
+          {
+            "args": [
+              3,
+              -1
+            ],
+            "expected": 4.5
+          },
+          {
+            "args": [
+              1,
+              -4
+            ],
+            "expected": 8
+          },
+          {
+            "args": [
+              -2,
+              3
+            ],
+            "expected": 0
+          },
+          {
+            "args": [
+              -3,
+              -2
+            ],
+            "expected": 2
+          },
+          {
+            "args": [
+              1,
+              2
+            ],
+            "expected": 0.5
+          },
+          {
+            "args": [
+              2,
+              -2
+            ],
+            "expected": 2
+          }
+        ],
+        "solution": "function solve(left, right) {\n  if (left > right) {\n    const state = left + right >= 0 ? left : right;\n    return state * state / 2;\n  }\n  const state = Math.max(left, Math.min(0, right));\n  return state * state / 2;\n}"
+      }
+    },
+    {
+      "id": "limited-reconstruction",
+      "title": "Slope limiting and WENO reconstruction",
+      "minutes": 70,
+      "objectives": [
+        "Reconstruct interface states from cell averages.",
+        "Compute minmod slopes and identify where accuracy is reduced.",
+        "Explain how WENO changes stencil weights near a discontinuity."
+      ],
+      "reading": "On a uniform grid, preserve a cell mean Uⱼ with Uⱼ+sⱼ(x−xⱼ)/h. A minmod slope takes the smaller-magnitude of Uⱼ−Uⱼ₋₁ and Uⱼ₊₁−Uⱼ when both have the same sign, otherwise zero. Feed the left and right reconstructed states separately into a numerical flux. Couple a high-order spatial reconstruction to a compatible time integrator, such as an SSP Runge–Kutta method under its timestep restriction. WENO builds several candidate face approximations on overlapping stencils. Normalized nonlinear weights approach prescribed linear weights on smoothly resolved data under appropriate conditions, and suppress candidates with large smoothness indicators near jumps. The conservative update still uses one shared flux per face.",
+      "example": "In a cell with means (1,3,4), minmod gives s=1, so its left and right traces are 2.5 and 3.5. For (1,3,2), the differences +2 and −1 give s=0 and both traces are 3. In a two-candidate WENO weight model with linear weights (1/3,2/3), indicators (1,9), and αₖ=dₖ/βₖ² for this nonzero example, normalization gives weights 81/83 and 2/83. The candidate with larger β contributes about 2.4%.",
+      "question": "Your limiter removes overshoots near a jump but reduces accuracy at the smooth peak of cos x. Explain the mechanism and design a two-part comparison for minmod and WENO.",
+      "answer": "A centered peak produces opposing neighboring differences, so minmod flattens the local slope. This can reduce pointwise convergence near smooth extrema. For smooth periodic transport, compare L¹ and L∞ error over at least three grids, with matched stable Courant number and sufficient temporal order. Separately transport a discontinuous pulse and measure peak bounds and the width of the transition. WENO usually retains higher smooth-region accuracy with appropriate weights and time integration. At critical points, the formal order can depend on the weighting variant.",
+      "teach": "Sketch the two reconstructed faces for a monotone triplet and an extremum. Then describe why WENO weights the candidates themselves.",
+      "rubric": [
+        "Uses limited slopes to construct two different traces.",
+        "Explains accuracy loss near extrema and time-order requirements.",
+        "Uses both smooth and discontinuous benchmarks."
+      ],
+      "source": "https://relate.cs.illinois.edu/course/cs555-s26/",
+      "lab": {
+        "prompt": "Return the right reconstructed face value of the center cell using minmod and three equally spaced cell averages.",
+        "starter": "function solve(left, center, right) {\n  // Implement the method described above.\n  return NaN;\n}",
+        "tests": [
+          {
+            "args": [
+              1,
+              3,
+              4
+            ],
+            "expected": 3.5
+          },
+          {
+            "args": [
+              1,
+              3,
+              2
+            ],
+            "expected": 3
+          },
+          {
+            "args": [
+              7,
+              4,
+              2
+            ],
+            "expected": 3
+          },
+          {
+            "args": [
+              0,
+              0,
+              1
+            ],
+            "expected": 0
+          }
+        ],
+        "solution": "function solve(left, center, right) {\n  const backward = center - left;\n  const forward = right - center;\n  const sameSign = Math.sign(backward) === Math.sign(forward);\n  const slope = sameSign ? Math.sign(backward) * Math.min(Math.abs(backward), Math.abs(forward)) : 0;\n  return center + slope / 2;\n}"
+      }
+    },
+    {
+      "id": "weak-forms",
+      "title": "Weak formulations and Galerkin error",
+      "minutes": 70,
+      "objectives": [
+        "Derive the weak form with mixed essential and natural boundary conditions.",
+        "Use coercivity and uniqueness to diagnose missing constraints.",
+        "Explain Galerkin orthogonality and energy projection."
+      ],
+      "reading": "For −(κu′)′=f, multiply by v and integrate by parts. Prescribe u at Dirichlet points and take v=0 there. For outward derivative flux g=κ∂ₙu on the remaining boundary, the weak equation is ∫κu′v′=∫fv+Σg v. Trial functions in H¹ have square-integrable weak derivatives, allowing continuous piecewise linear functions with jumps in slope. If κ is bounded below by a positive constant and the Dirichlet constraint anchors the solution, the bilinear form controls the H¹ norm by Poincaré’s inequality, and a bounded right-hand side yields a unique solution by Lax–Milgram. The Galerkin error is orthogonal to every discrete test function in this bilinear form. For symmetric diffusion the discrete solution minimizes the energy norm of the error among admissible discrete trial functions.",
+      "example": "Take κ=2, f=4 on [0,1], u(0)=0 and g(1)=1. The exact derivative is u′=5/2−2x. In the one-dimensional trial space spanned by x, the stiffness entry is ∫2·1²=2. The load is ∫4x+1=3, so uₕ=1.5x. The exact value at 1 is also 1.5. The energy norm squared of the error is ∫₀¹ 2(1−2x)² dx=2/3.",
+      "question": "Replace the Dirichlet condition with outward Neumann data at both endpoints. With f=4 and g(1)=1, what g(0) permits a solution? What remains undetermined and how would you constrain it?",
+      "answer": "Testing by the constant function gives 0=∫f+g(0)+g(1), hence g(0)=−5. The derivative energy cannot distinguish additive constants. Impose a zero-mean condition, or fix one value to select a representative in this one-dimensional problem. For linear algebra, project the load onto the compatible subspace when appropriate and explicitly track the original compatibility defect.",
+      "teach": "Identify which part of integration by parts becomes a boundary load. Then exhibit the trial function that exposes the pure Neumann compatibility condition.",
+      "rubric": [
+        "Gets the outward-flux sign at the left endpoint.",
+        "Explains how coercivity depends on removing the constant mode.",
+        "Connects the Galerkin equations to an energy projection."
+      ],
+      "source": "https://relate.cs.illinois.edu/course/cs555-s24/"
+    },
+    {
+      "id": "fem-assembly",
+      "title": "Assembling one-dimensional finite elements",
+      "minutes": 75,
+      "objectives": [
+        "Compute local stiffness, mass, and load entries for linear elements.",
+        "Assemble on a nonuniform grid and eliminate prescribed values.",
+        "Select quadrature order for each integrand."
+      ],
+      "reading": "An interval of length ℓ with constant κ gives the P₁ stiffness κ/ℓ times [[1,−1],[−1,1]], consistent mass ℓ/6 times [[2,1],[1,2]], and constant-source load fℓ/2 times [1,1]. Each local index maps to a global node; assemble by adding entries. For prescribed nodal values g, solve K_ff u_f=F_f−K_fc g. Test functions vanish at Dirichlet nodes, so their equations are restricted to free rows. Exact quadrature for constant κ and P₁ stiffness needs a rule exact for constants; the consistent mass needs degree two. Variable coefficients increase the stiffness degree. Under standard regularity and shape-regular refinement, P₁ Poisson approximation has O(h) energy error and, with elliptic dual regularity, O(h²) L² error.",
+      "example": "Use nodes (0,1/4,1), diffusivities (1,3), f=8, and endpoint values (0,1). The free diagonal is 1/(1/4)+3/(3/4)=8, its coupling to the right endpoint is −4, and the free load is 8(1/4+3/4)/2=4. Consequently u(1/4)≈(4+4)/8=1. With f=0 the free value is 1/2 and the slope jump maintains constant flux: 1·(0.5/0.25)=3·(0.5/0.75)=2.",
+      "question": "A transient heat code uses midpoint quadrature on every local mass matrix. For three uniform elements and zero endpoint values, find a mode illustrating the effect at the element level. Does the assembled free mass matrix have a null vector in this case?",
+      "answer": "Midpoint quadrature gives ℓ/4 times [[1,1],[1,1]]. It assigns zero mass to the local alternating vector [1,−1], whose exact local quadratic form is ℓ/3. A global null vector would need the nodal values to sum to zero on every element, alternating across the entire connected mesh. Because both endpoint values are fixed to zero, all values would be zero. Here the free 2×2 matrix has diagonal ℓ/2 and off-diagonal ℓ/4, so eigenvalues are ℓ/4 and 3ℓ/4. The assembled matrix is positive definite yet represents the mass incorrectly.",
+      "teach": "Follow a local entry into the global row and show how its coefficient and the right-hand side change when a neighbor is prescribed.",
+      "rubric": [
+        "Assembles the nonuniform free equation with correct signs.",
+        "Distinguishes local underintegration modes from global null modes.",
+        "Selects quadrature based on polynomial degree."
+      ],
+      "source": "https://relate.cs.illinois.edu/course/cs555-s26/",
+      "lab": {
+        "prompt": "For a three-node mesh return the single free P₁ nodal solution. Inputs hLeft, hRight and kLeft, kRight are positive, f is constant, and gLeft and gRight are endpoint values.",
+        "starter": "function solve(hLeft, hRight, kLeft, kRight, f, gLeft, gRight) {\n  // Implement the method described above.\n  return NaN;\n}",
+        "tests": [
+          {
+            "args": [
+              0.25,
+              0.75,
+              1,
+              3,
+              8,
+              0,
+              1
+            ],
+            "expected": 1
+          },
+          {
+            "args": [
+              0.25,
+              0.75,
+              1,
+              3,
+              0,
+              0,
+              1
+            ],
+            "expected": 0.5
+          },
+          {
+            "args": [
+              0.5,
+              0.5,
+              1,
+              1,
+              2,
+              0,
+              0
+            ],
+            "expected": 0.25
+          },
+          {
+            "args": [
+              1,
+              1,
+              2,
+              2,
+              0,
+              -2,
+              4
+            ],
+            "expected": 1
+          }
+        ],
+        "solution": "function solve(hLeft, hRight, kLeft, kRight, f, gLeft, gRight) {\n  const left = kLeft / hLeft;\n  const right = kRight / hRight;\n  const load = f * (hLeft + hRight) / 2;\n  return (load + left * gLeft + right * gRight) / (left + right);\n}"
+      }
+    },
+    {
+      "id": "fem-in-2d",
+      "title": "Triangles, tensor elements, and diffusion geometry",
+      "minutes": 75,
+      "objectives": [
+        "Transform gradients using the inverse-transpose Jacobian.",
+        "Compute triangular element entries from geometry.",
+        "Recognize the stiffness and mass factors for tensor-product elements."
+      ],
+      "reading": "For an affine map x=x₀+Jξ from the reference triangle with vertices (0,0),(1,0),(0,1), gradients transform as ∇ₓφ=J⁻ᵀ∇ξφ̂ and areas multiply by |det J|. The reference gradients are (−1,−1),(1,0),(0,1). For constant symmetric positive definite diffusion D, the local entry equals physical area times ∇φᵢᵀD∇φⱼ. Gradients grow in thin directions, which raises stiffness and degrades conditioning. On an axis-aligned rectangle with scalar unit diffusion, the Q₁ tensor-product operator consists of Mᵧ⊗Kₓ+Kᵧ⊗Mₓ with x-contiguous ordering. The mass factor arises because derivatives in one direction leave basis functions in the other.",
+      "example": "For triangle vertices (0,0),(4,0),(0,1), area is 2. Basis gradients are (−1/4,−1),(1/4,0),(0,1). With D=diag(2,3), K₂₂=2·2/16=1/4, K₃₃=2·3=6, K₂₃=0, K₁₂=−1/4, K₁₃=−6, and K₁₁=25/4. Each row sums to zero because the basis functions sum to one.",
+      "question": "Swap the second and third vertex in your triangle connectivity. What must happen to the local stiffness entries? How does the answer expose use of det J without an absolute value?",
+      "answer": "The basis functions permute with the vertices, so the new matrix is PᵀKP for the corresponding permutation P. The determinant changes sign, while physical area stays positive, and the gradient mapping applies to the new ordering. If signed det J is used for the measure, the new matrix receives an incorrect overall minus sign, yielding negative energy for nonconstant fields. Compare assembled results using mixed orientations and check vᵀKv for arbitrary v.",
+      "teach": "Show that an affine field has an exactly represented gradient on any nondegenerate P₁ triangle. Use that fact to design a small patch test.",
+      "rubric": [
+        "Transform uses J⁻ᵀ and a positive area.",
+        "Energy and permutation checks diagnose the implementation.",
+        "Explains why the tensor stiffness includes mass factors."
+      ],
+      "source": "https://relate.cs.illinois.edu/course/cs555-s26/",
+      "lab": {
+        "prompt": "Return K22, the local stiffness diagonal of the second vertex (x1,y1), for a nondegenerate P₁ triangle with vertices supplied in order and unit scalar diffusion.",
+        "starter": "function solve(x0, y0, x1, y1, x2, y2) {\n  // Implement the method described above.\n  return NaN;\n}",
+        "tests": [
+          {
+            "args": [
+              0,
+              0,
+              4,
+              0,
+              0,
+              1
+            ],
+            "expected": 0.125
+          },
+          {
+            "args": [
+              0,
+              0,
+              0,
+              1,
+              4,
+              0
+            ],
+            "expected": 2
+          },
+          {
+            "args": [
+              1,
+              1,
+              3,
+              1,
+              2,
+              2
+            ],
+            "expected": 0.5
+          },
+          {
+            "args": [
+              0,
+              0,
+              1,
+              0,
+              0,
+              1
+            ],
+            "expected": 0.5
+          }
+        ],
+        "solution": "function solve(x0, y0, x1, y1, x2, y2) {\n  const edgeX = x2 - x0;\n  const edgeY = y2 - y0;\n  const determinant = (x1 - x0) * edgeY - (y1 - y0) * edgeX;\n  return (edgeX * edgeX + edgeY * edgeY) / (2 * Math.abs(determinant));\n}"
+      }
+    },
+    {
+      "id": "mixed-stokes",
+      "title": "Mixed finite elements for incompressible Stokes flow",
+      "minutes": 75,
+      "objectives": [
+        "Derive the velocity-pressure saddle-point system.",
+        "Distinguish pressure gauge freedom from spurious pressure modes.",
+        "Choose a stable pair and suitable block preconditioner."
+      ],
+      "reading": "The steady Stokes equations are −νΔu+∇p=f and ∇·u=0. For homogeneous velocity Dirichlet conditions, take H¹₀ velocity tests and L² pressure tests. Integrating the Laplacian and pressure gradient by parts and defining B to represent minus divergence gives [A Bᵀ; B 0][u;p]=[f;0]. Pressure is fixed up to a constant on a connected domain. The discrete inf-sup condition is a mesh-uniform lower bound on the ability of discrete velocity tests to detect every mean-zero pressure mode. Taylor–Hood P₂/P₁ on suitable shape-regular triangular mesh families is a standard stable choice. Equal-order continuous P₁/P₁ generally needs stabilization. With A positive definite, the positive pressure Schur operator is S=BA⁻¹Bᵀ. Stable discretizations support pressure-mass scaling in block preconditioners, with viscosity taken into account.",
+      "example": "In a two-velocity model after pressure gauge fixing, set A=diag(2,8), B=[1,−1], and f=(2,0). Then S=1/2+1/8=5/8 and BA⁻¹f=1. Hence p=8/5 and u=A⁻¹(f−Bᵀp)=(1/5,1/5). The constraint Bu=0 holds exactly.",
+      "question": "Your pressure still oscillates after enforcing zero mean. What algebraic measurement distinguishes an unstable pair from inadequate linear convergence on a family of meshes?",
+      "answer": "First compare momentum and divergence residuals at solved tolerances. After removing constants, estimate the smallest generalized eigenvalue of BA⁻¹Bᵀ against the pressure mass Mₚ, using an appropriate viscosity scaling. The resulting margin should stay positive under refinement for a stable family. A pressure vector with small Bᵀp in the A⁻¹ norm relative to its Mₚ norm is nearly invisible to the velocity tests, even at small system residual. Verify this by switching to a stable pair or a justified stabilization and repeat the convergence study.",
+      "teach": "Trace the pressure term from integration by parts into Bᵀ. Use the model to show how solving for pressure enforces the constraint.",
+      "rubric": [
+        "Uses a consistent sign convention for B.",
+        "Explains the pressure gauge independently of inf-sup.",
+        "Connects the Schur spectrum to a mesh refinement diagnostic."
+      ],
+      "source": "https://relate.cs.illinois.edu/course/cs555-s26/"
+    },
+    {
+      "id": "solvers-verification",
+      "title": "Linear solvers, residuals, and convergence studies",
+      "minutes": 70,
+      "objectives": [
+        "Choose a solver that matches the discrete operator.",
+        "Quantify how residual tolerance influences solution error.",
+        "Separate discretization, temporal, and algebraic errors."
+      ],
+      "reading": "Positive definite Poisson stiffness supports Cholesky and conjugate gradients. CG convergence is governed by the preconditioned eigenvalue distribution, with a worst-case energy bound proportional to ((√κ−1)/(√κ+1))ᵐ after m steps. For diagonally scaled Poisson, local smoothers damp oscillatory error and leave smooth error for coarse-grid correction. A symmetric indefinite Stokes operator instead supports MINRES with a symmetric positive definite preconditioner. For the residual r=b−Ax, error satisfies e=A⁻¹r and ‖e‖₂≤‖r‖₂/λ_min for SPD A. The numerical norm and the scaling of λ_min must match the assembled discretization.",
+      "example": "For A=diag(1,100), residuals (0.01,0) and (0,0.01) share norm 0.01 but imply errors (0.01,0) and (0,0.0001). In a refinement test with errors 0.032, 0.008, 0.002, the observed pairwise rates are both log₂(4)=2. If tighter linear tolerances lower the final reported error from 0.002 to 0.001 without changing the grid or timestep, the original run had a material algebraic error contribution.",
+      "question": "A heat solver uses P₁ elements, backward Euler, and a fixed residual tolerance. Its measured L² error halves when h and Δt are halved together. Devise studies that could confirm the expected h² spatial and first-order temporal rates.",
+      "answer": "For a smooth manufactured solution, refine h with Δt decreasing faster than h², for example Δt∝h³, and solve each system tightly. Measure L² and verify a near-quadratic trend. To isolate time, use a sufficiently fine fixed mesh and compare against a semidiscrete or fine-time reference, halving Δt at fixed final time. On representative grids, tighten linear tolerances further and require the reported result to change by much less than the error under study. A shared O(h) refinement path can make first-order time error dominate an O(h²) spatial error.",
+      "teach": "Show how choosing the wrong residual norm or solver can hide a broken refinement experiment. Explain the role of a coarse-grid correction by drawing a smooth error mode.",
+      "rubric": [
+        "Selects a solver compatible with symmetry and definiteness.",
+        "Connects tolerances to the target error norm.",
+        "Designs independent refinement studies with meaningful references."
+      ],
+      "source": "https://relate.cs.illinois.edu/course/cs555-s26/"
+    },
+    {
+      "id": "verification-capstone",
+      "title": "Capstone — verify a transient diffusion solver",
+      "minutes": 150,
+      "objectives": [
+        "Implement and compare finite differences and P₁ finite elements.",
+        "Reproduce independently verified convergence and energy diagnostics.",
+        "Explain the observed tradeoffs using stiffness and approximation theory."
+      ],
+      "reading": "Build a reproducible numerical experiment for uₜ−uₓₓ=0 on [0,1] with homogeneous endpoints. Use u(x,t)=e⁻π²ᵗ sin(πx), then add e⁻²⁵π²ᵗ sin(5πx)/5 to the data for a damping test. Implement the centered second difference and independently assemble P₁ stiffness and consistent mass. Compare backward Euler and Crank–Nicolson. Report the FE discrete L² norm √(UᵀMU), and use a common continuous L² error measurement by evaluating both piecewise linear reconstructions with accurate element quadrature. Assess spatial error separately by integrating in time to high accuracy or using Δt proportional to h³ for both methods. Time integration error can be studied at fixed spatial discretization using the discrete sine eigenmode. For an extension, repeat the experiment with a smooth forced variable coefficient and include the exact forcing and boundary data in the submission.",
+      "example": "At n=3 interior points and h=1/4, the lowest finite-difference eigenvalue is 32−16√2≈9.37258. The consistent P₁ mass eigenvalue for this sine mode is h(2+cos(π/4))/3, and stiffness is (2−2cos(π/4))/h; their ratio is about 10.3866, bracketing π² with the finite-difference result. The first nodal backward Euler gain with Δt=1/10 is 1/(1+λ/10), about 0.5162 for the finite difference and 0.4905 for P₁ FE. Both can be checked without a full solve by initializing the appropriate sine mode.",
+      "question": "Deliver a short notebook or app with a methods note, an error table for at least three grids, a separate time-order table, a single-mode regression check, and an energy or damping comparison. In the two-mode run, pick a grid resolving both modes and a coarse timestep for which the high mode has negative Crank–Nicolson gain while the low mode has positive gain. Predict both gains before running, then account for any mismatch.",
+      "answer": "A workable benchmark uses n=31, h=1/32, and Δt=1/20. For centered differences λ₁≈9.86168 and λ₅≈241.825, so z₁≈−0.4931 and z₅≈−12.091. Crank–Nicolson gains are about 0.604 and −0.716, while backward Euler gives about 0.670 and 0.0764. Extract signed amplitudes using projections onto the discrete sine modes; a mass norm alone discards the sign. Compare against exact semidiscrete decay exp(−Δtλ). Check that the FE generalized eigenvalues use the consistent mass. To study time order, refine Δt from a sufficiently small starting value to enter the asymptotic regime and use a semidiscrete reference. In the spatial study compare against the exact PDE at a fixed positive time and report L² slopes. Include a single command or documented sequence that reproduces both tables.",
+      "teach": "Present a five-minute walkthrough that starts with a precise numerical prediction, shows the measured signed modal response, then explains the convergence evidence and one limitation of the chosen setup.",
+      "rubric": [
+        "Documents equations, discretizations, data, and a reproducible run.",
+        "Shows expected convergence with separated error sources.",
+        "Verifies each solver against its own discrete modal calculation.",
+        "Interprets signed damping and energy in an appropriate norm."
+      ],
+      "source": "https://relate.cs.illinois.edu/course/cs555-s26/"
+    }
+  ]
+}

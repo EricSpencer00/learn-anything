@@ -1,0 +1,645 @@
+{
+  "id": "cs556",
+  "title": "Iterative & Multigrid Methods",
+  "code": "CS 556",
+  "summary": "Build and diagnose solvers for large sparse linear systems. Work from residuals and Krylov methods through geometric and algebraic multigrid, then design a reproducible scaling experiment. This original supplement follows the University of Illinois CS 556 topic sequence.",
+  "sources": [
+    {
+      "title": "University of Illinois CS 556 Fall 2026 syllabus and lecture schedule",
+      "url": "https://relate.cs.illinois.edu/course/cs556-f26/"
+    },
+    {
+      "title": "Siebel School CS 556 catalog description",
+      "url": "https://siebelschool.illinois.edu/academics/courses/cs556-120268"
+    }
+  ],
+  "modules": [
+    {
+      "id": "sparse-residuals",
+      "title": "Sparse operators, residuals, and error",
+      "minutes": 48,
+      "objectives": [
+        "Apply a three-point stencil with Dirichlet boundaries",
+        "Distinguish relative residual, backward error, and forward error",
+        "Construct a small-residual counterexample"
+      ],
+      "reading": "On n interior nodes, the dimensionless 1D Dirichlet Poisson operator T has diagonal 2 and off-diagonals −1. Its action uses zero boundary values outside the interior. The physical operator for −u″ is A=T/h². Matrix-free stencil application and compressed sparse row (CSR) storage both take O(n) work here. CSR stores the row starts, column indices, and values, and also works with general sparsity patterns. Eliminate inhomogeneous Dirichlet values into the right-hand side before treating the boundary entries as zero in an error equation.\n\nWrite e=x★−x and r=b−Ax=Ae. The relative residual is ‖r‖₂/‖b‖₂ for b≠0. The forward error can be as large as κ₂(A) times this quantity relative to ‖x★‖₂. A scaled residual such as ‖r‖₂/(‖A‖₂‖x‖₂+‖b‖₂) accounts for the sizes of both the operator and the right-hand side. The latter is a normwise backward error when perturbing both A and b with the same relative bound.",
+      "example": "With T of order 3 and x=(1,2,4), Tx=(0,−1,6). If b=(0,0,5), then r=(0,1,−1) and ‖r‖₂/‖b‖₂=√2/5. Solving T e=r gives e=(1/4,1/2,−1/4). Substituting recovers r, and ‖e‖₂=√6/4.",
+      "question": "Construct a two-dimensional SPD system, exact solution, and approximation for which relative residual is 10⁻⁶ and relative forward error is 100%. Show that the condition-number bound is attained.",
+      "answer": "Take A=diag(1,10⁻⁶), x★=(1,0), x=(1,1), and b=(1,0). Then e=(0,−1), r=(0,−10⁻⁶), and both ‖x★‖₂ and ‖b‖₂ are one. The forward error ratio is 1, the residual ratio is 10⁻⁶, and κ₂(A)=10⁶, making the inequality an equality.",
+      "teach": "Use two coordinate axes to explain how the same length of error can produce very different residual magnitudes. Describe what additional evidence would make you trust a computed solution.",
+      "rubric": [
+        "Computes residual with the correct sign and boundary convention",
+        "Produces the requested norms and condition number",
+        "Connects the counterexample to a low-eigenvalue error component"
+      ],
+      "source": "https://relate.cs.illinois.edu/course/cs556-f26/",
+      "lab": {
+        "prompt": "Return ‖b−Tx‖₂² for equal-length arrays. Use the dimensionless stencil and zero exterior values.",
+        "starter": "function solve(x, b) {\n  // Your code here.\n}",
+        "solution": "function solve(x, b) {\n  let squaredNorm = 0;\n  for (let i = 0; i < x.length; i++) {\n    const action = 2 * x[i] - (x[i - 1] ?? 0) - (x[i + 1] ?? 0);\n    const residual = b[i] - action;\n    squaredNorm += residual * residual;\n  }\n  return squaredNorm;\n}",
+        "tests": [
+          {
+            "args": [
+              [
+                1,
+                2,
+                4
+              ],
+              [
+                0,
+                0,
+                5
+              ]
+            ],
+            "expected": 2
+          },
+          {
+            "args": [
+              [
+                3
+              ],
+              [
+                2
+              ]
+            ],
+            "expected": 16
+          },
+          {
+            "args": [
+              [
+                2,
+                2
+              ],
+              [
+                2,
+                2
+              ]
+            ],
+            "expected": 0
+          },
+          {
+            "args": [
+              [],
+              []
+            ],
+            "expected": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "stationary",
+      "title": "Stationary iterations and spectral radii",
+      "minutes": 53,
+      "objectives": [
+        "Derive an error-propagation matrix from a splitting",
+        "Solve a minimax Richardson parameter problem",
+        "Interpret the difference between asymptotic and one-step convergence"
+      ],
+      "reading": "For A=M−N, an iteration xₖ₊₁=xₖ+M⁻¹(b−Axₖ) propagates e by G=I−M⁻¹A. Jacobi uses M=D, the diagonal of A. Forward Gauss–Seidel uses M=D+L, the lower triangular part including the diagonal, so updates depend on entries already visited. Weighted Jacobi uses M=D/ω. Convergence for every initial error in exact arithmetic is equivalent to ρ(G)<1. The Euclidean norm can grow transiently when G is nonnormal. For SPD A and Richardson G=I−ωA, an orthonormal eigenbasis gives ‖G‖₂=maxᵢ|1−ωλᵢ|, so this transient issue is absent.",
+      "example": "For A=[[4,−2],[−2,4]], Jacobi gives G=[[0,1/2],[1/2,0]] and ρ=1/2. Updating x₁ before x₂ in Gauss–Seidel gives e₁′=e₂/2 and e₂′=e₂/4, so G=[[0,1/2],[0,1/4]] and ρ=1/4. Gauss–Seidel applied to e=(0,1) gives Euclidean contraction √5/4 ≈0.559, even though its asymptotic factor is 0.25.",
+      "question": "Richardson is used on an SPD operator whose extreme eigenvalues are 2 and 18. Derive the step minimizing the worst component multiplier. Then test whether that step is safe after a perturbation raising λmax to 22.",
+      "answer": "For a positive step, the worst absolute multiplier occurs at a spectral endpoint. Balance 1−2ω=−(1−18ω), giving ω=1/10 and maximum modulus 4/5. With λmax=22 the high-end multiplier is −1.2, so some initial errors grow. A stable constant step requires 0<ω<2/22 after the perturbation.",
+      "teach": "Explain why improving the asymptotic spectral radius offers limited information about time to obtain a particular reduction on a nonnormal problem.",
+      "rubric": [
+        "Derives both error recurrences",
+        "Balances the endpoint multipliers with opposite signs",
+        "Identifies the unstable perturbed mode"
+      ],
+      "source": "https://relate.cs.illinois.edu/course/cs556-f26/"
+    },
+    {
+      "id": "projection",
+      "title": "Projection methods and steepest descent",
+      "minutes": 52,
+      "objectives": [
+        "Derive a reduced system from trial and test spaces",
+        "Connect Galerkin orthogonality to energy minimization",
+        "Diagnose divergence between energy and residual progress"
+      ],
+      "reading": "Seek x=x₀+Vy and impose Wᵀ(b−Ax)=0. This gives WᵀAVy=Wᵀr₀. An oblique projection permits different trial and test spaces, and solvability requires the reduced system to be invertible. For an SPD operator with W=V of full column rank, the reduced operator is SPD and the correction minimizes the energy error over x₀+range(V). Taking V=r₀ gives steepest descent, with α=(r₀ᵀr₀)/(r₀ᵀAr₀). Taking W=Ar₀ instead minimizes the Euclidean residual over the same line.",
+      "example": "For A=diag(1,9), x₀=0, b=(2,1), steepest descent gives α=5/13 and residual r₁=(16/13,−32/13), which is orthogonal to b. The residual grows from √5 to 16√5/13. The energy error squared decreases from 37/9 to 37/9−25/13, because minimizing the quadratic along r₀ reduces its minimum value by half the energy decrease.",
+      "question": "For the same A and b, minimize the residual along b. Compute the new step and squared residual. Compare it with steepest descent in energy error and justify the ordering without approximating the energy values.",
+      "answer": "Here Ab=(2,9), so αMR=(Ab)ᵀb/‖Ab‖₂²=13/85. The minimum squared residual is 5−169/85=256/85. The squared energy error along the line is a strictly convex quadratic with unique minimizer αSD=5/13. Since 13/85 and 5/13 differ, the steepest descent step has strictly smaller energy error.",
+      "teach": "Draw a single trial line and identify two different perpendicularity conditions. Explain why a monitoring dashboard could favor a different iterate depending on the chosen norm.",
+      "rubric": [
+        "Sets up WᵀAV and identifies its role",
+        "Computes both step sizes and the residual minimum",
+        "Uses strict convexity to order energy errors"
+      ],
+      "source": "https://relate.cs.illinois.edu/course/cs556-f26/"
+    },
+    {
+      "id": "cg",
+      "title": "Conjugate gradients and polynomial convergence",
+      "minutes": 60,
+      "objectives": [
+        "Apply a CG iteration and verify conjugacy",
+        "Describe the energy minimization problem in a Krylov space",
+        "Use the spectrum to reason beyond a condition-number bound"
+      ],
+      "reading": "For SPD A, conjugate gradients chooses xₖ to minimize the A-norm of the error over x₀+span(r₀,Ar₀,…,Aᵏ⁻¹r₀). CG can use a short recurrence because the search directions are A-orthogonal and residuals are mutually Euclidean orthogonal in exact arithmetic. With p₀=r₀, calculate αₖ=rₖᵀrₖ/(pₖᵀApₖ), rₖ₊₁=rₖ−αₖApₖ, βₖ=rₖ₊₁ᵀrₖ₊₁/(rₖᵀrₖ), and pₖ₊₁=rₖ₊₁+βₖpₖ.\n\nThe error is qₖ(A)e₀, with qₖ(0)=1. A polynomial that vanishes on the active spectrum gives exact convergence. The usual bound 2[(√κ−1)/(√κ+1)]ᵏ in the energy norm uses only extreme eigenvalues. In floating point, recursive residuals can drift from b−Ax and exact orthogonality can be lost.",
+      "example": "With A=diag(2,5), b=(1,1), x₀=0, α₀=2/7, r₁=(3/7,−3/7), and β₀=9/49. Then p₁=(30/49,−12/49). Since Ap₁=(60/49,−60/49), p₀ᵀAp₁=0. The second step has α₁=7/20 and reaches x★=(1/2,1/5).",
+      "question": "A million-dimensional SPD matrix has only eigenvalues 1, 4, and 10⁴. Explain how to establish a three-step exact-arithmetic CG result without factoring the matrix. How does your argument change if the 10⁴ eigenspace has no initial error component?",
+      "answer": "Use q(t)=(1−t)(1−t/4)(1−t/10⁴), which is admissible and annihilates A on the initial error. CG cannot have larger energy error than zero. Without the 10⁴ component, the first two factors suffice. The large condition number alone gives a much weaker guarantee and neither finite-step guarantee accounts for rounding.",
+      "teach": "Explain why the count of active spectral values can predict finite termination even when the extreme eigenvalues predict a slow worst-case bound.",
+      "rubric": [
+        "Computes the CG quantities and verifies conjugacy",
+        "Constructs the admissible polynomial with constant term one",
+        "Separates exact-arithmetic behavior from floating-point diagnostics"
+      ],
+      "source": "https://relate.cs.illinois.edu/course/cs556-f26/",
+      "lab": {
+        "prompt": "Given a positive diagonal d, a same-length right-hand side b, and an integer k≥0, start CG at x=0 and return the squared recursive residual after at most k updates. Stop early if its squared norm is at most 10⁻²⁸.",
+        "starter": "function solve(d, b, k) {\n  // Your code here.\n}",
+        "solution": "function solve(d, b, k) {\n  const dot = (left, right) => left.reduce((sum, value, i) => sum + value * right[i], 0);\n  let residual = [...b];\n  let direction = [...b];\n  let squaredNorm = dot(residual, residual);\n  for (let step = 0; step < k && squaredNorm > 1e-28; step++) {\n    const action = direction.map((value, i) => d[i] * value);\n    const alpha = squaredNorm / dot(direction, action);\n    residual = residual.map((value, i) => value - alpha * action[i]);\n    const nextSquaredNorm = dot(residual, residual);\n    const beta = nextSquaredNorm / squaredNorm;\n    direction = residual.map((value, i) => value + beta * direction[i]);\n    squaredNorm = nextSquaredNorm;\n  }\n  return squaredNorm;\n}",
+        "tests": [
+          {
+            "args": [
+              [
+                2,
+                5
+              ],
+              [
+                1,
+                1
+              ],
+              1
+            ],
+            "expected": 0.3673469387755102
+          },
+          {
+            "args": [
+              [
+                2,
+                5
+              ],
+              [
+                1,
+                1
+              ],
+              2
+            ],
+            "expected": 0
+          },
+          {
+            "args": [
+              [
+                3,
+                3,
+                3
+              ],
+              [
+                1,
+                -2,
+                5
+              ],
+              8
+            ],
+            "expected": 0
+          },
+          {
+            "args": [
+              [
+                1,
+                2
+              ],
+              [
+                0,
+                0
+              ],
+              3
+            ],
+            "expected": 0
+          },
+          {
+            "args": [
+              [
+                1,
+                2
+              ],
+              [
+                2,
+                -2
+              ],
+              0
+            ],
+            "expected": 8
+          }
+        ]
+      }
+    },
+    {
+      "id": "gmres",
+      "title": "Arnoldi, GMRES, and restarting",
+      "minutes": 65,
+      "objectives": [
+        "Build an Arnoldi relation and identify its rectangular least-squares problem",
+        "Explain the storage and work costs of GMRES(m)",
+        "Construct a stagnation example for restarted GMRES"
+      ],
+      "reading": "For a general square A, Arnoldi builds orthonormal Vₖ₊₁ and an upper Hessenberg matrix H̄ₖ such that AVₖ=Vₖ₊₁H̄ₖ. Orthonormality turns minimizing ‖b−A(x₀+Vₖy)‖₂ into minimizing ‖βe₁−H̄ₖy‖₂ with β=‖r₀‖₂. Update the QR factorization with Givens rotations instead of solving normal equations. When a new Arnoldi vector has tiny norm, inspect the reduced residual before declaring convergence. The residual polynomial bound depends on how polynomial action behaves on A, which can be poorly captured by eigenvalues alone for nonnormal A.\n\nFor a restart length m, store O(nm) basis entries and perform O(nm²) orthogonalization work over a full cycle, in addition to m matvecs. Restarting drops old basis directions, so the next cycle only minimizes over a new affine space built from the current residual.",
+      "example": "Let A=[[1,3],[0,1]], b=(0,1), x₀=0. Arnoldi starts with v₁=(0,1), Av₁=(3,1), h₁₁=1, h₂₁=3, and v₂=(1,0). Minimize (1−y)²+9y² to obtain y=1/10. The squared residual is 9/10. Full GMRES uses both basis vectors and finds x★=(−3,1) at step two, despite the repeated eigenvalue.",
+      "question": "For the invertible rotation A=[[0,−1],[1,0]] with b=(1,0), prove that GMRES(1) stagnates indefinitely and that full GMRES converges in two steps. Explain which property of the least-squares problem causes the gap.",
+      "answer": "With x₀=0, Ar₀=(0,1) is perpendicular to r₀, so the least-squares step along r₀ is zero. Every restart repeats it. Full GMRES retains r₀ and Ar₀, which span both coordinates. Since A²=−I, x★=−Ar₀=(0,−1). The second direction can reach an image parallel to the original residual, which a one-dimensional restart cannot produce.",
+      "teach": "Explain when a short restart could preserve good progress and what residual-history shape would lead you to increase the restart length.",
+      "rubric": [
+        "Writes the rectangular Arnoldi least-squares system",
+        "Computes the one-step residual for a nonnormal example",
+        "Proves stagnation for every restart and exhibits the exact two-step solution"
+      ],
+      "source": "https://relate.cs.illinois.edu/course/cs556-f26/"
+    },
+    {
+      "id": "preconditioning",
+      "title": "Preconditioning, PCG, and incomplete factors",
+      "minutes": 62,
+      "objectives": [
+        "Identify the operator and residual produced by left and right preconditioning",
+        "Derive PCG from a symmetrically transformed system",
+        "Choose a preconditioner by cost and solver compatibility"
+      ],
+      "reading": "A preconditioner M should make solves with M inexpensive and improve the effective operator. Left-preconditioned GMRES works with M⁻¹Ax=M⁻¹b and naturally minimizes a preconditioned residual. Right-preconditioned GMRES works with AM⁻¹y=b and x=M⁻¹y and minimizes the physical residual. Always verify the norm that the application actually requires.\n\nFor SPD A and SPD M, PCG is equivalent to CG on M⁻¹ᐟ²AM⁻¹ᐟ². Applying M⁻¹ to r gives z, and the recurrence uses rᵀz in place of rᵀr. A fixed SPD incomplete Cholesky factor can be applied by two triangular solves. Dropping fill reduces memory, but incomplete Cholesky can encounter invalid pivots and may need reordering or a shift. Incomplete LU is generally nonsymmetric and commonly paired with GMRES. Variable preconditioning calls for an algorithm that accounts for the varying actions, such as flexible GMRES.",
+      "example": "For A=diag(1,1000) and M=diag(1,500), the symmetrically transformed matrix is diag(1,2), so the condition number drops from 1000 to 2. With b=(1,1) and x₀=0, z=(1,1/500), rᵀz=501/500, and zᵀAz=251/250. The first physical step is x₁=(501/502)z.",
+      "question": "For A=[[2,1],[1,2]], choose M=[[2,0],[1,2]] (the forward Gauss–Seidel splitting). Compute M⁻¹A. Is using this action in the ordinary PCG recurrence justified? Give a nearby symmetric construction and an alternative Krylov solver.",
+      "answer": "The inverse of M is [[1/2,0],[−1/4,1/2]], hence M⁻¹A=[[1,1/2],[0,3/4]]. Ordinary PCG requires a fixed SPD preconditioner and forward Gauss–Seidel alone fails symmetry. With D=diag(A), use Mₛ=MD⁻¹Mᵀ, which is SPD because M is invertible and D is positive. Alternatively use GMRES with the original forward triangular action.",
+      "teach": "Explain how symmetry enters PCG through the transformed inner product. Compare one inexpensive nonsymmetric solve with a pair of symmetric triangular solves in a fixed work budget.",
+      "rubric": [
+        "Distinguishes left and right residual objectives",
+        "Computes the left-preconditioned operator",
+        "Justifies compatibility and gives a usable alternative"
+      ],
+      "source": "https://relate.cs.illinois.edu/course/cs556-f26/"
+    },
+    {
+      "id": "schwarz",
+      "title": "Overlapping Schwarz and coarse spaces",
+      "minutes": 55,
+      "objectives": [
+        "Form and apply local restrictions and subdomain solves",
+        "Explain additive Schwarz through the energy of local corrections",
+        "Diagnose local versus global limitations"
+      ],
+      "reading": "For an SPD matrix A, use subdomain restrictions Rᵢ and principal matrices Aᵢ=RᵢARᵢᵀ. Additive Schwarz applies B=ΣᵢRᵢᵀAᵢ⁻¹Rᵢ to a common residual. These solves can proceed concurrently. If the subdomains cover all indices, B is SPD because vᵀBv sums nonnegative local energies and some Rᵢv is nonzero for v≠0. Multiplicative Schwarz applies each correction to the residual left by the preceding one. A coarse contribution P(PᵀAP)⁻¹Pᵀ communicates globally and helps represent modes that would otherwise propagate only through local overlap. More overlap can improve conditioning at increased work, memory, and communication.",
+      "example": "Take T of order 3 with subdomains {1,2} and {2,3} and r=(0,1,0). Both local matrices are [[2,−1],[−1,2]]. Their local corrections are (1/3,2/3) and (2/3,1/3), yielding Br=(1/3,4/3,1/3). The new residual after a full additive step equals r−TBr=(2/3,−1,2/3), so a good preconditioner need not be safe as an undamped stationary correction.",
+      "question": "Use the same subdomains and start from r=(0,1,0). Apply multiplicative Schwarz with the left block first. Compute the residual after both local solves. Which equations were satisfied immediately after each correction?",
+      "answer": "After the left correction (1/3,2/3,0), the residual is (0,0,2/3). Solving on the right gives correction (0,2/9,4/9) and leaves residual (2/9,0,0). The left equations were satisfied after the first correction and the right equations were satisfied after the second. The second correction interacts with the first equation via the shared variable.",
+      "teach": "Use a chain of subdomains to explain why widening overlaps and adding a coarse space address related but distinct limits.",
+      "rubric": [
+        "Uses the correct restrictions and local principal matrices",
+        "Computes both sequential residuals",
+        "Explains how the coarse term transfers global information"
+      ],
+      "source": "https://relate.cs.illinois.edu/course/cs556-f26/"
+    },
+    {
+      "id": "smoothing",
+      "title": "Smoothing and the Poisson spectrum",
+      "minutes": 55,
+      "objectives": [
+        "Derive the sine-mode amplification factors for weighted Jacobi",
+        "Optimize a smoother over a high-frequency band",
+        "Explain why a good smoother can be a slow solver"
+      ],
+      "reading": "Let T be the dimensionless 1D Dirichlet Poisson matrix of order n and θⱼ=jπ/(n+1). The sine vector with entries sin(iθⱼ) is an eigenvector with λⱼ=2−2cos θⱼ. Because D=2I, weighted Jacobi multiplies this mode by μ(θ)=1−ω(1−cos θ). With 2:1 coarsening, the high-frequency interval in a Fourier analysis is [π/2,π]. Pick ω to damp that interval. For θ close to zero the multiplier stays near one, so repeated relaxation alone reduces smooth error slowly. Dirichlet sine angles are discrete and do not include π. The continuous band is useful for a mesh-independent upper bound.",
+      "example": "For ω=2/3, μ(π/2)=1/3 and μ(π)=−1/3. On n=7, the low mode θ=π/8 has μ≈0.94925 and the high mode θ=7π/8 has μ≈−0.28259. After three sweeps their magnitudes are approximately 0.8554 and 0.0226 of their initial magnitudes.",
+      "question": "A design penalizes angles only in [2π/3,π]. Derive the optimal positive weight for that band and its worst factor. What happens to the π/2 mode if you switch to this new weight?",
+      "answer": "Here 1−cos θ ranges from 3/2 to 2. Equating 1−(3/2)ω and −(1−2ω) gives ω=4/7 and factor 1/7. For θ=π/2 the new factor is 3/7, larger than the 1/3 from ω=2/3. The design improves the narrower band by tolerating slower damping outside it.",
+      "teach": "Sketch the multiplier as a function of 1−cos θ, mark the two endpoint values of the chosen band, and explain the tradeoff with smoothing outside the band.",
+      "rubric": [
+        "Derives the sine-mode multiplier using the stencil",
+        "Balances the requested band endpoints",
+        "Quantifies the degradation at the omitted angle"
+      ],
+      "source": "https://relate.cs.illinois.edu/course/cs556-f26/",
+      "lab": {
+        "prompt": "Return the magnitude of the amplification after sweeps weighted-Jacobi sweeps for mode j on n interior Dirichlet nodes. Use the exact discrete angle jπ/(n+1).",
+        "starter": "function solve(n, j, omega, sweeps) {\n  // Your code here.\n}",
+        "solution": "function solve(n, j, omega, sweeps) {\n  const angle = j * Math.PI / (n + 1);\n  const multiplier = 1 - omega * (1 - Math.cos(angle));\n  return Math.abs(multiplier) ** sweeps;\n}",
+        "tests": [
+          {
+            "args": [
+              7,
+              4,
+              0.6666666666666666,
+              1
+            ],
+            "expected": 0.3333333333333333
+          },
+          {
+            "args": [
+              7,
+              4,
+              0.6666666666666666,
+              3
+            ],
+            "expected": 0.037037037037037035
+          },
+          {
+            "args": [
+              2,
+              2,
+              1,
+              2
+            ],
+            "expected": 0.25
+          },
+          {
+            "args": [
+              2,
+              2,
+              1,
+              0
+            ],
+            "expected": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "two-grid",
+      "title": "Galerkin correction and the two-grid method",
+      "minutes": 66,
+      "objectives": [
+        "Build interpolation, restriction, and a Galerkin coarse operator",
+        "Prove exact correction of error in the coarse range",
+        "Assess a transfer operator using the energy inner product"
+      ],
+      "reading": "A two-grid iteration presmooths the fine-grid approximation, restricts the current fine residual, solves a coarse error equation, prolongates and adds the correction, then postsmooths. Choose a full-column-rank interpolation P and R=Pᵀ or a positive scalar multiple of Pᵀ. Galerkin coarsening sets A_c=RAP. The exact coarse correction propagates the fine error by C=I−PA_c⁻¹RA. Since CP=0 and C²=C, it is a projection. For R proportional to Pᵀ, the remaining error is A-orthogonal to range(P), so the correction reduces energy by the squared energy norm of the removed component. A consistent scalar in R and A_c cancels from the correction.",
+      "example": "On three fine interior points, T has diagonal 2 and neighbor entries −1. A single coarse value interpolates with p=(1/2,1,1/2). Compute Tp=(0,1,0) and pᵀTp=1. For e=(1,1,0), Te=(1,1,−1). The coarse coefficient is pᵀTe=1. After subtracting p, the remaining error is (1/2,0,−1/2). Its energy squared is 1, down from 2.",
+      "question": "An implementation uses R=pᵀ/2 but keeps A_c=pᵀTp from a separate routine. Starting with error e=p, predict the remaining error after a coarse correction. Which fix preserves the scaled restriction, and how would you test it on a larger grid?",
+      "answer": "The inconsistent pair yields a coefficient of 1/2, leaving error p/2. If R=pᵀ/2 is retained, use A_c=RTp=(pᵀTp)/2. On a larger grid, construct random coarse vectors y and verify that (I−PA_c⁻¹RA)Py is near zero, and that the restricted residual after correction is near zero for arbitrary fine error.",
+      "teach": "Explain why restriction acts on the residual while prolongation acts on the correction. Use CP=0 to show what the exact coarse solve can remove.",
+      "rubric": [
+        "Verifies the example with the correct stencil",
+        "Shows the effect of mismatched conventions",
+        "Designs a test using an error entirely in the coarse space"
+      ],
+      "source": "https://relate.cs.illinois.edu/course/cs556-f26/",
+      "lab": {
+        "prompt": "Return the squared T-energy of the remaining error after exact coarse correction for any length-three array e. Use p=(1/2,1,1/2) and R=pᵀ.",
+        "starter": "function solve(e) {\n  // Your code here.\n}",
+        "solution": "function solve(e) {\n  const p = [0.5, 1, 0.5];\n  const action = (values, i) => 2 * values[i] - (values[i - 1] ?? 0) - (values[i + 1] ?? 0);\n  const coarseResidual = p.reduce((sum, value, i) => sum + value * action(e, i), 0);\n  const coarseOperator = p.reduce((sum, value, i) => sum + value * action(p, i), 0);\n  const remaining = e.map((value, i) => value - p[i] * coarseResidual / coarseOperator);\n  return remaining.reduce((sum, value, i) => sum + value * action(remaining, i), 0);\n}",
+        "tests": [
+          {
+            "args": [
+              [
+                1,
+                1,
+                0
+              ]
+            ],
+            "expected": 1
+          },
+          {
+            "args": [
+              [
+                0.5,
+                1,
+                0.5
+              ]
+            ],
+            "expected": 0
+          },
+          {
+            "args": [
+              [
+                1,
+                0,
+                0
+              ]
+            ],
+            "expected": 2
+          },
+          {
+            "args": [
+              [
+                1,
+                0,
+                -1
+              ]
+            ],
+            "expected": 4
+          }
+        ]
+      }
+    },
+    {
+      "id": "v-cycle",
+      "title": "V-cycles, transfer scaling, and work",
+      "minutes": 70,
+      "objectives": [
+        "Implement recursive correction on nested Dirichlet grids",
+        "Track Galerkin scaling across levels",
+        "Distinguish linear work per cycle from linear work to solve"
+      ],
+      "reading": "Replace the exact coarse solve in two-grid with another two-grid iteration until the coarsest problem is small enough for a direct solve. In the error-correction formulation each recursively visited level starts its correction at zero. A V-cycle descends once and ascends once, while a W-cycle visits the next coarser level twice. For d-dimensional uniform factor-two coarsening and bounded sparsity, the V-cycle costs O(N) because N+N/2ᵈ+N/2²ᵈ+⋯ is proportional to N. Linear work to reduce the error by a fixed factor additionally requires a convergence rate bounded away from one as the grid is refined.\n\nFor 1D geometric interpolation with R=Pᵀ/2 and A=sT, RAP=(s/4)T_c. This recovers the physical h⁻² scaling on the doubled grid. With n=2ᵏ−1 interior nodes the coarsest grid contains one point.",
+      "example": "On three fine nodes, start at zero with b=(0,1,0). One 2/3-Jacobi sweep gives (0,1/3,0). The new residual is (1/3,1/3,1/3), and full weighting gives the scalar 1/3 on the coarse grid. Since the coarse operator is 1/2, the coarse solution is 2/3. After prolongation and addition the iterate is (1/3,1,1/3). The post-sweep gives (4/9,8/9,4/9), leaving r=(0,1/9,0).",
+      "question": "A W-cycle does linear local work per level and makes two coarse calls. Compare its asymptotic cost in one and two dimensions under uniform 2:1 grid coarsening. You observe a linear-time V-cycle whose residual contraction worsens with refinement. Does the timing establish an optimal solver?",
+      "answer": "In 1D the recurrence is W(N)=cN+2W(N/2), so each tree depth costs cN and the total is Θ(N log N). In 2D it is cN+2W(N/4), and the work decays geometrically, giving Θ(N). The V-cycle timing establishes the cost of one cycle. A slower contraction can make the number of cycles grow and invalidate linear total solve time to the same reduction.",
+      "teach": "Trace one residual from the fine grid to the exact coarse solve and back. Explain which parts of your trace would reveal a missing factor of four.",
+      "rubric": [
+        "Uses the correct coarse operator scaling",
+        "Derives both W-cycle recurrences and total costs",
+        "Separates cost per step from work to a prescribed tolerance"
+      ],
+      "source": "https://relate.cs.illinois.edu/course/cs556-f26/",
+      "lab": {
+        "prompt": "Run one 1D V-cycle from zero on A=T with input b of length 2ᵏ−1 (k≥1). Use one weighted-Jacobi pre- and post-sweep (ω=2/3), linear interpolation, full weighting, and an exact solve for one node. Return the squared fine-grid residual.",
+        "starter": "function solve(b) {\n  // Your code here.\n}",
+        "solution": "function solve(b) {\n  function residual(rhs, x, scale) {\n    return rhs.map((value, i) => value - scale * (2 * x[i] - (x[i - 1] ?? 0) - (x[i + 1] ?? 0)));\n  }\n  function sweep(rhs, x, scale) {\n    return residual(rhs, x, scale).map((value, i) => x[i] + value / (3 * scale));\n  }\n  function cycle(rhs, scale) {\n    if (rhs.length === 1) return [rhs[0] / (2 * scale)];\n    const pre = sweep(rhs, rhs.map(() => 0), scale);\n    const r = residual(rhs, pre, scale);\n    const coarse = [];\n    for (let i = 1; i < r.length; i += 2) {\n      coarse.push((r[i - 1] + 2 * r[i] + r[i + 1]) / 4);\n    }\n    const correction = cycle(coarse, scale / 4);\n    const updated = pre.map((value, i) => {\n      const c = Math.floor(i / 2);\n      if (i % 2 === 1) return value + correction[c];\n      return value + ((correction[c - 1] ?? 0) + (correction[c] ?? 0)) / 2;\n    });\n    return sweep(rhs, updated, scale);\n  }\n  return residual(b, cycle(b, 1), 1).reduce((sum, value) => sum + value * value, 0);\n}",
+        "tests": [
+          {
+            "args": [
+              [
+                3
+              ]
+            ],
+            "expected": 0
+          },
+          {
+            "args": [
+              [
+                0,
+                1,
+                0
+              ]
+            ],
+            "expected": 0.012345679012345678
+          },
+          {
+            "args": [
+              [
+                1,
+                0,
+                -1
+              ]
+            ],
+            "expected": 0.024691358024691357
+          },
+          {
+            "args": [
+              [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ]
+            ],
+            "expected": 0
+          },
+          {
+            "args": [
+              [
+                1,
+                -2,
+                0,
+                3,
+                1,
+                -1,
+                4
+              ]
+            ],
+            "expected": 0.29446730681298583
+          }
+        ]
+      }
+    },
+    {
+      "id": "anisotropy",
+      "title": "Anisotropy, line relaxation, and semicoarsening",
+      "minutes": 59,
+      "objectives": [
+        "Identify a high-frequency mode that survives point relaxation",
+        "Design block relaxation along strong couplings",
+        "Use the smoother and transfer jointly to select a coarsening direction"
+      ],
+      "reading": "For −uₓₓ−εuᵧᵧ on a square uniform mesh, drop the common h⁻² scaling. The stencil symbol is a(θₓ,θᵧ)=2(1−cos θₓ)+2ε(1−cos θᵧ) and the diagonal is 2(1+ε). With ε small, an error smooth along x and oscillatory along y can have small scaled energy, so point relaxation may preserve it. Full coarsening in y makes that error hard to represent on the coarse grid. One response is point relaxation with coarsening in x only, which keeps the y resolution. Another is x-line relaxation, solving tridiagonal problems along the strong direction. For weighted block Jacobi on x-lines, the block symbol is m(θₓ)=2(1+ε)−2cos θₓ and the multiplier becomes 1−ωa/m. Rotated or spatially variable strong couplings require new analysis of the chosen line and coarse spaces.",
+      "example": "For ε=0.01 and ω=2/3, point Jacobi on (θₓ,θᵧ)=(0,π) multiplies the Fourier mode by 299/303≈0.9868. On (π,0) its multiplier is −97/303≈−0.3201. With x-line Jacobi the (0,π) symbol ratio is 4ε/(2ε)=2, giving the multiplier −1/3. This mode calculation uses the infinite-grid Fourier symbols as a diagnostic.",
+      "question": "A solver uses point Jacobi and coarsens only in y for ε≪1. Explain why this design can fail despite retaining all x nodes. Propose a transfer and smoothing combination and a measurement that would falsify your prediction.",
+      "answer": "The troublesome mode is almost constant along x and oscillates along y, so retaining the x nodes does little to represent it after y-coarsening. Point smoothing barely changes it. Coarsen only in x with interpolation in x and retain the y grid, or use x-line relaxation and test full coarsening. On a periodic test grid inject θₓ=0 and θᵧ=π with a compatible even y size. Record its amplitude after smoothing and a complete two-grid correction. Severe damping by the original design under these conditions would falsify the mode prediction.",
+      "teach": "Sketch the directions of strong coupling, fast oscillation, and coarsening for both remedies. Explain the difference between spatial oscillation and algebraic smoothness.",
+      "rubric": [
+        "Derives the point and block multipliers at the stated mode",
+        "Chooses a coarsening direction consistent with the unresolved oscillation",
+        "Proposes a targeted and reproducible mode test"
+      ],
+      "source": "https://relate.cs.illinois.edu/course/cs556-f26/"
+    },
+    {
+      "id": "amg",
+      "title": "AMG strength, aggregation, and near-nullspaces",
+      "minutes": 70,
+      "objectives": [
+        "Construct a strength graph and candidate coarse basis",
+        "Explain classical coarse/fine interpolation and smoothed aggregation",
+        "Evaluate coarse representation and operator complexity"
+      ],
+      "reading": "Algebraic multigrid (AMG) builds its hierarchy from A. For M-matrix-like diffusion, a directed strength test can keep j at row i when −aᵢⱼ≥θ maxₖ≠ᵢ(−aᵢₖ) and aᵢⱼ<0. Classical AMG selects coarse and fine points, then interpolates fine points from coarse neighbors using entries of A and strong connections. Aggregation instead groups unknowns and forms a tentative prolongator P₀ that represents supplied near-nullspace candidates on each aggregate. For scalar diffusion a constant candidate is often appropriate. For elasticity one typically supplies rigid-body modes. Smoothing P₀ by P=(I−ωD⁻¹A)P₀ can lower the energy of tentative columns. If A times a candidate is exactly zero, the smoothing preserves its reproduction. Form the coarse operator with PᵀAP and monitor operator complexity Σℓ nnz(Aℓ)/nnz(A₀). Rapid convergence can be outweighed by expensive hierarchy setup or dense coarse operators.",
+      "example": "Consider the graph Laplacian on a four-node path with consecutive edge weights 8,1,8. At threshold 1/2, both orientations of each weight-8 edge survive and the weight-1 edge does not. Aggregate {1,2} and {3,4}. The first tentative basis column p₀=(1,1,0,0) has energy 1, since graph energy is Σ_edges wᵢⱼ(pᵢ−pⱼ)². The two-column coarse operator is [[1,−1],[−1,1]]. With ω=2/3, the smoothed first column becomes (1,25/27,2/27,0), with energy 593/729. The second column is its complement, so the constant is still represented exactly.",
+      "question": "Suppose a graph with the same edge weights is incorrectly aggregated as {1,3}, {2,4}. For the tentative column supported on {1,3}, compute its energy and compare it with the strength-based aggregate. The system is a connected unpinned graph Laplacian. State how the nullspace affects the solver even with an exact constant candidate.",
+      "answer": "The tentative column (1,0,1,0) jumps across all three edges, giving energy 8+1+8=17, compared with energy 1 for the strength-based aggregate. Because the connected Laplacian annihilates constants, b must sum to zero for consistency. A unique representative can be chosen by fixing the mean to zero, and coarse solves must also handle singularity consistently. For P that reproduces constants, a corresponding coarse null vector lies in the kernel of PᵀAP.",
+      "teach": "Explain what a tentative aggregate basis is trying to preserve and what smoothing changes. Discuss the tradeoff between a lower-energy interpolation and extra coarse fill.",
+      "rubric": [
+        "Evaluates strength with the correct rowwise threshold",
+        "Computes energies as weighted squared edge differences",
+        "Distinguishes near-nullspace representation from removing singularity"
+      ],
+      "source": "https://relate.cs.illinois.edu/course/cs556-f26/",
+      "lab": {
+        "prompt": "Return the energy after one weighted-Jacobi smoothing step on a tentative aggregate column for a weighted path. weights[i] connects vertices i and i+1, p contains the initial column, and an isolated vertex keeps its value.",
+        "starter": "function solve(weights, p, omega) {\n  // Your code here.\n}",
+        "solution": "function solve(weights, p, omega) {\n  const smoothed = p.map((value, i) => {\n    const left = weights[i - 1] ?? 0;\n    const right = weights[i] ?? 0;\n    const degree = left + right;\n    if (degree === 0) return value;\n    const action = left * (value - (p[i - 1] ?? 0)) + right * (value - (p[i + 1] ?? 0));\n    return value - omega * action / degree;\n  });\n  return weights.reduce((energy, weight, i) => energy + weight * (smoothed[i] - smoothed[i + 1]) ** 2, 0);\n}",
+        "tests": [
+          {
+            "args": [
+              [
+                8,
+                1,
+                8
+              ],
+              [
+                1,
+                1,
+                0,
+                0
+              ],
+              0.6666666666666666
+            ],
+            "expected": 0.813443072702332
+          },
+          {
+            "args": [
+              [
+                8,
+                1,
+                8
+              ],
+              [
+                1,
+                0,
+                1,
+                0
+              ],
+              0
+            ],
+            "expected": 17
+          },
+          {
+            "args": [
+              [
+                8,
+                1,
+                8
+              ],
+              [
+                1,
+                1,
+                1,
+                1
+              ],
+              0.8
+            ],
+            "expected": 0
+          },
+          {
+            "args": [
+              [],
+              [
+                1
+              ],
+              1
+            ],
+            "expected": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "capstone",
+      "title": "Capstone: measure mesh-independent convergence",
+      "minutes": 165,
+      "objectives": [
+        "Design a reproducible comparison of CG and multigrid-preconditioned CG",
+        "Distinguish iteration counts from setup, solve work, and memory",
+        "Use ablations and mode tests to explain solver failure"
+      ],
+      "reading": "Use the same SPD Dirichlet operator, right-hand side, initial guess, and stopping tolerance to compare CG, diagonal PCG, and geometric multigrid-preconditioned CG. Use a fixed symmetric positive definite multigrid action for PCG. For a practical starting point, apply equal numbers of damped Jacobi pre- and post-sweeps with identical weights, use adjoint transfers up to consistent scaling, and solve the coarsest system exactly. Check positivity of the resulting action on small test cases. For the isotropic tensor Poisson operator, the diagonal is a scalar and diagonal PCG should produce CG iterates up to floating-point effects. Test both isotropic and grid-aligned anisotropic cases; use a line-relaxation or semicoarsening ablation for the latter.\n\nUse interior grids of side 31, 63, and 127. Build b from a manufactured discrete solution that contains multiple eigenmodes or from a seeded random solution. Report relative true residual ‖b−Ax‖₂/‖b‖₂, relative energy error where known, low-mode and high-mode test behavior, iteration counts, setup and solve timing, and either preconditioner work or sparse complexity. Save raw iteration histories and record machine details and random seeds. Repeat timings and report a median.",
+      "example": "Example calculation with illustrative counts: at N=63² unknowns, CG uses 160 iterations, each costing one fine-matvec unit when vector operations are omitted. PCG uses 12 iterations whose matvec and multigrid cycle cost five units combined, plus 150 units of reusable setup. One solve costs 210 units with PCG and 160 with CG. With m independent right-hand sides and unchanged A, the totals are 150+60m and 160m; the break-even threshold is m>1.5, so two solves favor PCG in this cost model.",
+      "question": "Design the full experiment and define a criterion for mesh independence before seeing results. If multigrid-PCG iteration counts remain bounded but solve time per unknown doubles at every refinement, name two competing mechanisms, identify measurements that distinguish them, and specify a test that catches accidental reuse of a stale coarse operator.",
+      "answer": "Use the grid family, common true-residual tolerance (for example 10⁻⁸), and a fixed rule such as maximum measured count within 20% of the minimum for grids beyond the smallest. This is evidence over the sampled range. Track cycle work in active levels, nonzero counts, and coarse solve cost to see whether the hierarchy becomes expensive. Measure matvec and smoother time normalized by processed nonzeros to test for memory-bandwidth or cache effects, and isolate setup from per-solve timing. For stale hierarchy detection, change the fine stencil coefficient while keeping dimensions fixed, check every computed coarse matrix against a fresh RAP within tolerance, and run an in-range coarse-mode elimination test. Include plots of true residual against both iterations and time, a timing table, and a short interpretation of the anisotropic ablation.",
+      "teach": "Present a two-minute results defense. Explain the baseline, the stopping metric, one failure case, the evidence for your mechanism, and when setup cost would change your solver choice.",
+      "rubric": [
+        "Controls the input, tolerance, and measurement environment",
+        "Provides reproducible histories and a declared scaling criterion",
+        "Separates setup, cycle work, and machine effects",
+        "Uses targeted ablation and hierarchy checks to explain a failure"
+      ],
+      "source": "https://relate.cs.illinois.edu/course/cs556-f26/"
+    }
+  ]
+}
