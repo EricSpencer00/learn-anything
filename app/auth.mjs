@@ -138,7 +138,7 @@ export async function auth(req, env, path) {
   if (!res.ok) throw Error("Unable to confirm identity.");
   if (
     p === "github" && Number.isSafeInteger(user.id) &&
-    (env.GITHUB_ALLOWLIST || "EricSpencer00").split(",").some((n) =>
+    (env.GITHUB_ALLOWLIST || "").split(",").some((n) =>
       n.trim().toLowerCase() === user.login.toLowerCase() || n.trim() === "*"
     )
   ) return session(req, env, "github:" + user.id, user.login);

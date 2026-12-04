@@ -151,6 +151,10 @@ test("GitHub OAuth flow binds callback to a browser and restricts enrollment", a
   assert.equal((await f.call(a.path)).status, 400);
   assert.equal((await f.call(a.path, undefined, { cookie: a.cookie })).status, 403);
   name = "EricSpencer00";
+  const ownerOnFreshFork = await flow();
+  assert.equal((await f.call(ownerOnFreshFork.path, undefined, { cookie: ownerOnFreshFork.cookie })).status, 403);
+  f.env.GITHUB_ALLOWLIST = "example-member";
+  name = "example-member";
   const b = await flow();
   assert.equal((await f.call(b.path, undefined, { cookie: b.cookie })).status, 302);
   assert.equal((await f.call(b.path, undefined, { cookie: b.cookie })).status, 400);
