@@ -129,6 +129,14 @@ test("calendar and import reject malformed input", () => {
   assert.equal(events.length, 14);
   assert.ok(calendar(events, 0).split("\r\n").every((line) => Buffer.byteLength(line) <= 75));
 });
+test("course drafts use the same structural checks as contributions", () => {
+  const draft = structuredClone(course);
+  const lab = draft.modules.find(m => m.lab).lab;
+  lab.tests = lab.tests.slice(0, 1);
+  assert.throws(() => validateDraft(draft), /lab.tests: expected 2–100 test cases/);
+  const malformed = { ...course, modules: [null] };
+  assert.throws(() => validateDraft(malformed), /expected a module object/);
+});
 test("GitHub OAuth flow binds callback to a browser and restricts enrollment", async (t) => {
   const f = await fixture();
   Object.assign(f.env, { GITHUB_CLIENT_ID: "client", GITHUB_CLIENT_SECRET: "secret" });

@@ -501,6 +501,13 @@ function identity() {
     ).join("")
     : '<span class="meta">Public course library</span>';
 }
+function getImportedCourses() {
+  try {
+    const stored = JSON.parse(localStorage.getItem("studio:imported") || "[]");
+    if (Array.isArray(stored)) return stored;
+  } catch {}
+  return [];
+}
 async function workshop() {
   app.innerHTML = '<h1>Bring your own course</h1><p class="subtitle">Write a course here, or open a course file. No account or AI provider required.</p>' +
     '<details class="panel"><summary>Write a course</summary><p>Start with one reference and one lesson. Download the JSON to keep a copy or share it.</p><div id="course-editor"></div></details>' +
@@ -508,7 +515,7 @@ async function workshop() {
     '<details class="panel"><summary>Optional AI authoring prompt</summary><label for="prompt">Copy the prompt into a chat assistant</label><textarea id="prompt" readonly></textarea></details>';
   function preview(c) {
     if (published.has(c.id)) throw Error("Choose a course ID different from a published course.");
-    const mine = courses.filter((x) => !published.has(x.id) && x.id !== c.id);
+    const mine = getImportedCourses().filter(x => x?.id !== c.id);
     localStorage.setItem("studio:imported", JSON.stringify([...mine, c]));
     courses = courses.filter((x) => x.id !== c.id).concat(c);
     location.hash = "#course/" + c.id;
@@ -614,10 +621,14 @@ try {
   const ids = await (await fetch("/catalog.json")).json();
   published = new Set(ids);
   courses = await Promise.all(ids.map(async (id) => (await fetch("/courses/" + id + ".json")).json()));
-  try {
-    const imported = JSON.parse(localStorage.getItem("studio:imported") || "[]");
-    courses.push(...imported.map(validateDraft).filter((c) => !published.has(c.id)));
-  } catch {}
+  for (const draft of getImportedCourses()) {
+    try {
+      const course = validateDraft(draft);
+      if (!published.has(course.id)) courses.push(course);
+    } catch {
+      // One older incompatible draft must not hide the rest of the library.
+    }
+  }
   try {
     me = await api("me");
     if (me.user) state = await api("state");

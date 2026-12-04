@@ -28,7 +28,7 @@ From the `app` directory, run the static check using the project's supported Nod
 node scripts/validate.mjs
 ```
 
-The static check reads course JSON and never executes code in a lab. For an unfamiliar PR, use the validator from a trusted revision with copies of the PR’s course JSON. Review the contributor’s changes before launching a preview or running course JavaScript. Avoid running PR code with credentials, private data, or network access.
+The Workshop and static check enforce the same structural rules, including 1–200 lessons and 2–100 test cases for an optional lab. The static check reads course JSON and never executes code in a lab. For an unfamiliar PR, use the validator from a trusted revision with copies of the PR’s course JSON. Review the contributor’s changes before launching a preview or running course JavaScript. Avoid running PR code with credentials, private data, or network access.
 
 After inspecting the course references and the mutant sources, run the trusted check and preview the course following the project README.
 
