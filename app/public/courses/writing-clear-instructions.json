@@ -1,0 +1,43 @@
+{
+  "id": "writing-clear-instructions",
+  "subject": "Writing",
+  "title": "Writing clear instructions",
+  "code": "Writing Studio",
+  "summary": "Turn a messy procedure into steps a first-time reader can follow, verify, and recover from.",
+  "sources": [
+    {
+      "title": "W3C: Writing for Web Accessibility",
+      "url": "https://www.w3.org/WAI/tips/writing/"
+    }
+  ],
+  "modules": [
+    {
+      "id": "actions-in-order",
+      "title": "Put actions in the order they happen",
+      "minutes": 15,
+      "workspace": "writing",
+      "objectives": ["Identify a prerequisite and put it before the action that needs it."],
+      "reading": "Write for someone who has never done the task. Give them a short description of what they will accomplish, say what they need before they start, then put the actions in execution order. Name controls and objects the way the reader will see them.",
+      "example": "A sign says, ‘Return the recorder with its files copied, then collect the cable from the desk.’ Rewrite: ‘Pick up a USB cable at the desk. Connect the recorder to your computer. Copy the recordings to your own folder. Then return the recorder and cable to the desk.’",
+      "question": "Revise this instruction: ‘Send a PDF of the flyer to the printer. Change the paper size to A4 before you export the flyer.’",
+      "answer": "Open the flyer and set the paper size to A4. Export the flyer as a PDF, then send the PDF to the printer. The original order hid a prerequisite after the step that depended on it.",
+      "teach": "Explain how to tell a prerequisite from an action and why their order matters.",
+      "rubric": ["Names the dependency", "Uses concrete action verbs", "Places the paper setting before export"],
+      "source": "W3C: Writing for Web Accessibility"
+    },
+    {
+      "id": "show-what-success-looks-like",
+      "title": "Tell the reader what to check",
+      "minutes": 20,
+      "workspace": "writing",
+      "objectives": ["Give the reader an observable success check and a safe next step if it fails."],
+      "reading": "An instruction is more useful when the reader can tell whether it worked. Name the signal they should see and distinguish it from a nearby signal that means something else. When a failure is common, give a fallback that does not put completed work at risk.",
+      "example": "‘Upload your application’ stops too soon. ‘Select Submit. The screen should show a confirmation number. If you see an error, keep the file and check the upload size before retrying’ gives an observable signal and a fallback.",
+      "question": "A room-booking page shows a calendar while a request is pending and emails a reference when confirmed. Write one instruction to finish and verify the request.",
+      "answer": "Select Request booking, then check your email for a booking reference. The calendar can show a pending request; do not announce the room until you have the reference. If no email arrives, check the request status before submitting again.",
+      "teach": "Explain why the best success check is a confirmation number rather than seeing the calendar.",
+      "rubric": ["Separates pending from confirmed", "Names an observable success signal", "Avoids unnecessary duplicate submissions"],
+      "source": "W3C: Writing for Web Accessibility"
+    }
+  ]
+}

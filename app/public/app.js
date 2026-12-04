@@ -1,6 +1,7 @@
 import { mountWorkspace } from "./workspaces.js";
 import { mountDrill } from "./adaptive.js";
 import { loadAuthorPrompt, validateDraft } from "./workshop.js";
+import { mountCourseEditor, downloadCourse } from "./course-editor.js";
 import { renderCompanion } from "./companion.js";
 import { close } from "./numeric.mjs";
 
@@ -501,32 +502,63 @@ function identity() {
     : '<span class="meta">Public course library</span>';
 }
 async function workshop() {
-  app.innerHTML =
-    '<div class="eyebrow">Course workshop</div><h1>Bring your own course</h1><p class="subtitle">Give the authoring prompt and a subject to your chat or coding agent. Import the resulting course to study a private draft on this device.</p><div class="panel"><details><summary>Course authoring prompt</summary><textarea id="prompt" readonly></textarea></details><label for="file">Open a course JSON file</label><input type="file" accept=".json,application/json" id="file"><label for="draftjson">Or paste course JSON</label><textarea id="draftjson"></textarea><button id="import">Preview course</button></div>';
+  app.innerHTML = '<h1>Bring your own course</h1><p class="subtitle">Write a course here, or open a course file. No account or AI provider required.</p>' +
+    '<details class="panel"><summary>Write a course</summary><p>Start with one reference and one lesson. Download the JSON to keep a copy or share it.</p><div id="course-editor"></div></details>' +
+    '<details class="panel"><summary>Import course JSON</summary><p>Draft courses stay on this browser. Import only course files you trust.</p><label for="file">Open a course JSON file</label><input type="file" accept=".json,application/json" id="file"><label for="draftjson">Or paste course JSON</label><textarea id="draftjson"></textarea><div class="actions"><button id="import">Preview course</button><button id="example-course" type="button">Download an example</button></div></details>' +
+    '<details class="panel"><summary>Optional AI authoring prompt</summary><label for="prompt">Copy the prompt into a chat assistant</label><textarea id="prompt" readonly></textarea></details>';
+  function preview(c) {
+    if (published.has(c.id)) throw Error("Choose a course ID different from a published course.");
+    const mine = courses.filter((x) => !published.has(x.id) && x.id !== c.id);
+    localStorage.setItem("studio:imported", JSON.stringify([...mine, c]));
+    courses = courses.filter((x) => x.id !== c.id).concat(c);
+    location.hash = "#course/" + c.id;
+  }
+  mountCourseEditor($("#course-editor"), preview, say);
+  const myCourses = courses.filter(c => !published.has(c.id));
+  if (myCourses.length) {
+    const drafts = document.createElement("section");
+    const title = document.createElement("h2");
+    title.textContent = "Your drafts";
+    drafts.append(title);
+    for (const course of myCourses) {
+      const row = document.createElement("div");
+      row.className = "actions panel";
+      const open = document.createElement("a"), exportButton = document.createElement("button");
+      open.href = "#course/" + course.id;
+      open.textContent = course.title;
+      exportButton.textContent = "Export JSON";
+      exportButton.setAttribute("aria-label", "Export " + course.title + " as JSON");
+      exportButton.onclick = () => downloadCourse(course);
+      row.append(open, exportButton);
+      drafts.append(row);
+    }
+    app.append(drafts);
+  }
   const library = document.createElement("section");
   library.innerHTML = "<h2>Learning tools</h2><div id='tool-library'></div>";
   app.append(library);
   const key = local() + "tool-library";
   mountWorkspace($("#tool-library"), {workspace:"fractions", question:""}, JSON.parse(localStorage.getItem(key) || "{}"),
     draft => localStorage.setItem(key,JSON.stringify(draft)));
-  const prompt = await loadAuthorPrompt();
-  if (!$("#prompt")) return;
-  $("#prompt").value = prompt;
-  $("#file").onchange = async (e) => {
-    const file = e.target.files[0];
-    if (file && file.size < 900000) $("#draftjson").value = await file.text();
-    else say("Choose a file smaller than 900 KB.");
-  };
-  $("#import").onclick = run(async () => {
-    const text = $("#draftjson").value;
-    if (text.length > 900000) throw Error("Maximum draft size is 900 KB.");
-    const c = validateDraft(JSON.parse(text));
-    if (published.has(c.id)) throw Error("Choose a new course ID for a personal draft.");
-    const mine = courses.filter((x) => !published.has(x.id) && x.id !== c.id);
-    localStorage.setItem("studio:imported", JSON.stringify([...mine, c]));
-    courses = courses.filter((x) => x.id !== c.id).concat(c);
-    location.hash = "#course/" + c.id;
+  $("#example-course").onclick = run(async () => {
+    const example = courses.find(c => c.id === "writing-clear-instructions");
+    if (!example) throw Error("The example course is unavailable.");
+    downloadCourse({ ...example, id: "my-writing-course", title: "My writing course" });
   });
+  $("#file").onchange = run(async () => {
+    const file = $("#file").files[0], paste = $("#draftjson"), open = $("#import");
+    if (!file || file.size >= 900000) throw Error("Choose a file smaller than 900 KB.");
+    open.disabled = true;
+    try { paste.value = await file.text(); } finally { open.disabled = false; }
+  });
+  $("#import").onclick = run(async () => {
+    const input = $("#draftjson").value;
+    if (new Blob([input]).size >= 900000) throw Error("Choose a file smaller than 900 KB.");
+    preview(validateDraft(JSON.parse(input)));
+  });
+  const prompt = $("#prompt");
+  loadAuthorPrompt().then(text => { if (prompt.isConnected) prompt.value = text; })
+    .catch(() => { if (prompt.isConnected) prompt.value = "The optional authoring prompt is unavailable."; });
 }
 async function providers() {
   app.innerHTML =

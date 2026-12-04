@@ -101,6 +101,60 @@ async function signIn(page) {
   assert.equal(await page.locator('#identity > span').textContent(), 'Local learner');
 }
 
+test('author a course without AI, study it, and import its export', async workflow => {
+  const {page,context,errors} = await fixture(workflow,{width:390,height:844});
+  try {
+    await page.goto(origin + '/#workshop');
+    await page.getByText('Write a course',{exact:true}).click();
+    const fields = {
+      'Course title': 'Sketch a transit map',
+      'Subject': 'Design',
+      'Course summary': 'Practice legible transit maps.',
+      'Reference title': 'Writing for Web Accessibility',
+      'Reference URL (HTTPS)': 'https://www.w3.org/WAI/tips/writing/',
+      'Lesson title': 'Label the stations',
+      'Learning goals (one per line)': 'Design readable labels.\nCheck their contrast.',
+      'Explanation': 'Use text labels in addition to color.',
+      'Worked example': 'Give the first stop a name.',
+      'Practice question': 'Name three stops.',
+      'Answer and reasoning': 'Use names that distinguish the stops.',
+      'Teach-back prompt': 'Explain why color is not sufficient.',
+      'What a good answer includes (one per line)': 'Three distinct names.',
+    };
+    for (const [label,value] of Object.entries(fields)) await page.getByLabel(label,{exact:true}).fill(value);
+    await page.getByLabel('Lesson workspace',{exact:true}).selectOption('writing');
+    await page.getByRole('button',{name:'Add lesson',exact:true}).click();
+    assert.equal(await page.locator('#course-editor legend').count(),3);
+    await page.getByRole('group',{name:'Lesson 2',exact:true}).getByRole('button',{name:'Remove lesson'}).click();
+    const downloaded = page.waitForEvent('download');
+    await page.getByRole('button',{name:'Download course JSON'}).click();
+    const draftFile = await downloaded;
+    assert.equal(draftFile.suggestedFilename(),'sketch-a-transit-map.json');
+    const json = JSON.parse(await readFile(await draftFile.path(),'utf8'));
+    assert.deepEqual(json.modules[0].objectives,['Design readable labels.','Check their contrast.']);
+    assert.equal(json.modules[0].workspace,'writing');
+    await page.getByRole('button',{name:'Save and study'}).click();
+    await heading(page,'Sketch a transit map');
+    await page.getByRole('link',{name:'Study this course'}).click();
+    await heading(page,'Label the stations');
+    await page.reload();
+    await heading(page,'Label the stations');
+    await page.getByRole('link',{name:'Workshop',exact:true}).click();
+    await page.getByRole('button',{name:'Export Sketch a transit map as JSON'}).waitFor();
+    await page.getByText('Import course JSON',{exact:true}).click();
+    const demoDownload = page.waitForEvent('download');
+    await page.getByRole('button',{name:'Download an example'}).click();
+    const demoFile = await demoDownload;
+    assert.equal(demoFile.suggestedFilename(),'my-writing-course.json');
+    await page.getByLabel('Open a course JSON file').setInputFiles(await demoFile.path());
+    await page.getByRole('button',{name:'Preview course',exact:true}).click();
+    await heading(page,'My writing course');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth),390);
+    assert.deepEqual(errors,[]);
+  } finally { await context.close(); }
+});
+
+
 test('Academy browser workflows', async t => {
   await t.test('study desk, catalog, and course overview', async workflow => {
     const {context, page, errors} = await fixture(workflow, {width: 1200, height: 860});
@@ -111,7 +165,7 @@ test('Academy browser workflows', async t => {
       await heading(page, 'Learn Anything');
       await page.getByRole('link', {name: 'Library', exact: true}).click();
       await heading(page, 'Browse courses');
-      assert.equal(await page.locator('.card').count(), 6);
+      assert.equal(await page.locator('.card').count(), 7);
       await page.getByLabel('Subject', {exact:true}).selectOption('History');
       assert.equal(await page.locator('.card').count(), 1);
       await page.getByLabel('Subject', {exact:true}).selectOption('');

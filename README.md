@@ -10,16 +10,20 @@ With Node 24.12 or later, run the following from this repository. The local app 
 
 ```sh
 cd app
-node --env-file-if-exists=.env server.mjs
+npm start
 ```
+
+Open the URL printed in your terminal. No account, API key, or npm install is needed for local reading and practice.
 
 Explore 31 learning tools in **Workshop → Learning tools** or open **Workspace** inside any lesson. The subject menu includes fraction and geometry manipulatives, physical and ecological models, geography, economics, music, animation, language study, and historical analysis.
 
 ## Bring a subject
 
-Give the [course authoring prompt](skills/make-course/SKILL.md) and a topic to a coding agent or chat assistant. It can build a course from sources, examples, practice questions, and teach-back rubrics. Import its JSON in Workshop, or [submit a course](docs/CONTRIBUTING.md) for everyone to use. Courses can add coding labs, simulations, and supplementary readings when they fit the subject.
+Open **Workshop → Write a course** to build lessons by hand, study them immediately, and download a reusable JSON file. No AI required. You can also import a trusted course file, start from the downloadable example, or use the optional [AI authoring prompt](skills/make-course/SKILL.md). Draft courses and guest notes stay in the current browser; export a course before switching devices. The JSON export contains course material, not notes or grades.
 
-History and digital logic workshops demonstrate source analysis, writing, and circuit construction. Each lesson can also open a LaTeX editor with a typeset preview. The four original pilot courses are Numerical Analysis, Numerical Methods for PDEs, Iterative & Multigrid Methods, and High-Performance Parallel Computing.
+Try **Writing clear instructions**, **Reading primary sources**, or **Digital logic** to see how the same lesson structure works outside the four original numerical computing courses. The catalog is a set of examples, not a complete curriculum.
+
+To publish a new course in your fork or contribute it upstream, see [Contribute a course](docs/CONTRIBUTING.md). Run `npm run check` and `npm test` from `app/` for content validation and app tests.
 
 ## Host your own
 
