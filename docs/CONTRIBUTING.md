@@ -1,6 +1,6 @@
 # Contribute a course
 
-Courses are JSON files in `public/courses/`. Open an issue or draft pull request with the course code, intended audience, prerequisites, and public sources if you want feedback on scope. Use the [web-chat authoring prompt](skills/make-course/SKILL.md) to generate a first draft or edit an existing course directly.
+Courses are JSON files in `public/courses/`. Open an issue or draft pull request with the course code, intended audience, prerequisites, and public sources if you want feedback on scope. Use the [web-chat authoring prompt](../skills/make-course/SKILL.md) to generate a first draft or edit an existing course directly.
 
 ## Course files
 
@@ -22,7 +22,7 @@ An optional `public/courses/companion-<course-id>.md` can hold supplementary pro
 
 State argument types, valid input range, result units, and any boundary conventions. Starter and reference code both declare `function solve(...)`. Keep the function deterministic and independent of browser APIs, dependencies, and external state. Give the learner useful cases spanning ordinary inputs, edge cases, and common implementation mistakes. Derive the expected values independently and include the derivations and targeted mistakes in the PR description. Grading allows a relative error up to 10⁻⁷ for nonzero targets and an absolute error up to 10⁻¹² for zero targets.
 
-From the `academy` directory, run the static check using the project's supported Node version.
+From the `app` directory, run the static check using the project's supported Node version.
 
 ```sh
 node scripts/validate.mjs
@@ -43,4 +43,4 @@ Trusted review runs every lab reference against its tests and checks the deliber
 - Include the course files and catalog entry. Update the pilot mutant checks if you change an affected exercise or replace its test cases.
 - Include verified URLs and sections, expected-value derivations, and which cases detect each common mistake.
 - Report the validator results and preview checks, including a correct and incorrect lab attempt, keyboard navigation, and readability on narrow screens.
-- List any unresolved verification in the PR. Reviewers can use the [course review checklist](skills/review-course/SKILL.md).
+- List any unresolved verification in the PR. Reviewers can use the [course review checklist](../skills/review-course/SKILL.md).

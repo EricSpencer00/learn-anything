@@ -36,9 +36,9 @@ export function calendar(events, stamp) {
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//Numerical Studio//Study plan//EN",
+    "PRODID:-//Learn Anything//Study plan//EN",
     "CALSCALE:GREGORIAN",
-    "X-WR-CALNAME:Numerical Studio",
+    "X-WR-CALNAME:Learn Anything",
   ];
   for (const e of events) {
     lines.push(

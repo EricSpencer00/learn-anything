@@ -644,5 +644,11 @@
       ],
       "source": "https://relate.cs.illinois.edu/course/cs555-s26/"
     }
-  ]
+  ],
+  "activities": {
+    "explorer": true,
+    "companion": true,
+    "drill": true,
+    "illustration": 1
+  }
 }

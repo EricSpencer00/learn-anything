@@ -795,5 +795,11 @@
         ]
       }
     }
-  ]
+  ],
+  "activities": {
+    "explorer": true,
+    "companion": true,
+    "drill": true,
+    "illustration": 0
+  }
 }

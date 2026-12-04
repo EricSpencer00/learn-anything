@@ -1,9 +1,3 @@
-const loaders = {
-  cs450: () => import("./drill-cs450.js"),
-  cs555: () => import("./drill-cs555.js"),
-  cs556: () => import("./drill-cs556.js"),
-  cs598: () => import("./drill-cs598.js"),
-};
 export function advance(prior, correct, now = Date.now()) {
   const streak = correct ? (prior.streak || 0) + 1 : 0;
   const days = [1, 1, 3, 7, 14, 30][Math.min(streak, 5)];
@@ -15,8 +9,8 @@ export function advance(prior, correct, now = Date.now()) {
   };
 }
 export async function mountDrill(container, course, module, record, save) {
-  if (!loaders[course.id]) return;
-  const { generate } = await loaders[course.id]();
+  if (!course.activities?.drill) return;
+  const { generate } = await import("./courses/" + course.id + "/drill.js");
   if (!container.isConnected) return;
   let seed = record.seed ?? crypto.getRandomValues(new Uint32Array(1))[0];
   let stats = record.stats || {}, done = record.done || false, entered = record.entered || "";

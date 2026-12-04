@@ -1,27 +1,24 @@
 ---
 name: make-course
-description: Draft a Numerical Mastery Academy course from verified public sources and prepare it for a contribution review.
+description: Draft a Learn Anything course from verified public sources and prepare it for a contribution review.
 ---
 
-Read CONTRIBUTING.md and one published course before generating a draft. Use the filename and ID for stable public links. If the requested course already exists, preserve those links and edit the affected modules.
+Read docs/CONTRIBUTING.md and one published course before generating a draft. Use the filename and ID for stable public links. If the requested course already exists, preserve those links and edit the affected modules.
 
 1. Record the audience, prerequisites, and target skills. Select a public syllabus or primary reference for each topic. Open every source, verify the precise passage or section, and track it in the draft notes. If browsing is unavailable, request the relevant excerpts or report the source checks as pending. Write original explanations, examples, and exercises.
 2. For each module, specify what a learner will demonstrate, then write a compact reading, worked example, practice question, reference answer, teach-back prompt, and observable rubric criteria. State assumptions, units, and edge behavior when they affect the result. Keep estimates honest and use accessible explanations for graphical concepts. Give a chart or diagram a text explanation and provide exact values as text or a table when those values matter.
 3. For each coding lab, state the complete `solve` contract in the prompt. Give a starter with that signature and a finite scalar number as the result type. Compute each expected value independently of the reference implementation, using an analytic result, hand calculation, or a separate trusted check. Include ordinary and boundary inputs and at least one case that distinguishes a natural but incorrect implementation. Record which incorrect implementation each adversarial case targets.
-4. Save the JSON under `public/courses/<id>.json`. Run the static validator, inspect the rendered course, and use the review-course workflow. Keep the original source citations and any unanswered checks in the PR description.
+4. Save the JSON under `app/public/courses/<id>.json`. Run the static validator, inspect the rendered course, and use the review-course workflow. Keep the original source citations and any unanswered checks in the PR description.
 
 ## Copy into a web chat
 
-Paste the prompt below and replace the bracketed placeholders. If the chat cannot open web pages, paste public source excerpts with their titles and URLs before asking for the course.
+Give the assistant a subject. It should infer scope, audience and a sensible sequence unless you specify them. If the chat cannot open web pages, paste public source excerpts with their titles and URLs before asking for the course.
 
 ```text
-Draft a course for Numerical Mastery Academy.
+Draft a course for Learn Anything.
 
-Working title and course code: [title, code]
-Audience and prerequisites: [audience, prerequisites]
-Topics and scope: [topics]
-Public sources or excerpts: [titles, URLs, section numbers, optional excerpts]
-Target modules and time per module: [target]
+Subject: [any subject]
+Choose the title, code, prerequisites, course outline, sources, and pacing. Include coding exercises only where they help teach this subject.
 
 Use original explanations and exercises. Ground each module in a source you
 have checked, and include the exact section in the reading or verification
@@ -51,4 +48,4 @@ Return valid JSON with escaped newlines in JavaScript strings. Put the
 verification notes after the JSON block.
 ```
 
-Copy the JSON contents into the named course file. Include the review notes with the contribution and follow CONTRIBUTING.md.
+Copy the JSON contents into the named course file. Include the review notes with the contribution and follow docs/CONTRIBUTING.md.

@@ -108,10 +108,9 @@ test('Academy browser workflows', async t => {
       const first = await loadCourse('cs450');
       const multigrid = await loadCourse('cs556');
       await page.goto(origin);
-      await heading(page, first.modules[0].title);
-      await page.getByRole('link', {name: 'Start lesson'}).waitFor();
+      await heading(page, 'Learn Anything');
       await page.getByRole('link', {name: 'Library', exact: true}).click();
-      await heading(page, 'Scientific computing');
+      await heading(page, 'Browse courses');
       assert.equal(await page.locator('.card').count(), 4);
 
       const search = page.getByRole('searchbox', {name: 'Find a course or lesson'});

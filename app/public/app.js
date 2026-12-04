@@ -87,9 +87,13 @@ function save(c, m, values) {
   if ($("#saved")) $("#saved").textContent = me.user ? "Saving…" : "Saved on this device";
 }
 const section = (s, more = "") => `<div class="section-title"><h2>${esc(s)}</h2>${more}</div>`;
-function card(c, i) {
+function courseVisual(c, dark = false) {
+  return published.has(c.id) && Number.isInteger(c.activities?.illustration)
+    ? plot(c.activities.illustration, dark) : "";
+}
+function card(c) {
   return `<a class="card" href="#course/${c.id}"><div class="tile-plot">${
-    plot(i % 4)
+    courseVisual(c)
   }</div><div><div class="eyebrow">${esc(c.code)}</div><h3>${
     esc(c.title)
   }</h3><span class="meta">${c.modules.length} lessons · ${
@@ -109,6 +113,10 @@ function next() {
   return [c, m];
 }
 function desk() {
+  if (!localStorage.getItem(local() + "last") && !state.notes.length && !state.plan) {
+    app.innerHTML = '<h1>Learn Anything</h1><p class="subtitle">Choose a course or bring a subject of your own.</p><div class="actions"><a class="button" href="#catalog">Browse courses</a><a href="#workshop">Create a course</a></div>' + section("Courses") + cards();
+    return;
+  }
   const [c, m] = next(), g = state.grades.filter((x) => x.score >= 80).length;
   app.innerHTML = `<div class="eyebrow">Study desk</div><div class="hero"><div><p class="eyebrow">${
     esc(c.code)
@@ -117,7 +125,7 @@ function desk() {
   }</p><div class="actions"><a class="button" href="${link(c, m)}">${
     draft(c, m).version || localStorage.getItem(local() + "last") ? "Resume lesson" : "Start lesson"
   }</a><span class="meta">Start with a 10-minute worked example</span></div></div><div class="visual">${
-    plot(courses.indexOf(c) % 4, true)
+    courseVisual(c, true)
   }</div></div>${
     section("Your course library", '<a href="#catalog">Explore courses</a>')
   }${cards()}${reviews()}${
@@ -141,7 +149,7 @@ function reviews() {
 }
 function catalog() {
   app.innerHTML =
-    '<div class="eyebrow">Course library</div><h1>Scientific computing</h1><p class="subtitle">Study a complete sequence or jump directly to the topic you need.</p><label for="search">Find a course or lesson</label><input id="search" type="search" placeholder="Try conditioning, Poisson, or MPI"><div id="hits"></div>';
+    '<div class="eyebrow">Course library</div><h1>Browse courses</h1><p class="subtitle">Study a complete sequence or jump directly to the topic you need.</p><label for="search">Find a course or lesson</label><input id="search" type="search" placeholder="Search by subject, course, or skill"><div id="hits"></div>';
   function show() {
     const q = $("#search").value.toLowerCase().trim();
     $("#hits").innerHTML = q
@@ -155,7 +163,7 @@ function catalog() {
           }</div>`
           : "";
       }).join("") || "<p>No matching lessons.</p>"
-      : section("Pilot courses") + cards();
+      : section("Courses") + cards();
   }
   $("#search").oninput = show;
   show();
@@ -166,7 +174,7 @@ function coursePage(c) {
   }</p><div class="actions"><a class="button" href="${
     link(c, c.modules.find((m) => (grade(c, m) ?? 0) < 80) || c.modules[0])
   }">Study this course</a><a href="#plan/${c.id}">Set a finish date</a>${
-    ["cs450", "cs555", "cs556", "cs598"].includes(c.id)
+    published.has(c.id) && c.activities?.explorer && c.activities?.companion
       ? '<a href="#companion/' + c.id + '">Supplementary problems</a> <a href="#explore/' + c.id +
         '">Interactive lab</a>'
       : ""
@@ -184,7 +192,7 @@ async function companion(c) {
   app.innerHTML = `<a href="#course/${c.id}">${
     esc(c.title)
   }</a><article class="panel prose" id="problems"></article>`;
-  const r = await fetch("/courses/companion-" + c.id + ".md");
+  const r = await fetch("/courses/" + c.id + "/companion.md");
   if (!r.ok) throw Error("Problem set unavailable.");
   const target = $("#problems");
   if (target) renderCompanion(target, await r.text());
@@ -242,7 +250,7 @@ function lesson(c, m, requested) {
       }</p></details></div><div id="adaptive"></div><div class="panel"><h2>Talk it through</h2><div id="chat"></div><label for="ask">Ask the tutor</label><textarea id="ask">${
         esc(d.data.ask || "")
       }</textarea><div class="actions"><button id="coach">Ask a question</button><button id="external" class="secondary">Practice in another chat</button></div><div id="packet"></div></div>`;
-      mountDrill($("#adaptive"), c, m, d.data.drill || {}, (value) => save(c, m, { drill: value })).catch(
+      published.has(c.id) && mountDrill($("#adaptive"), c, m, d.data.drill || {}, (value) => save(c, m, { drill: value })).catch(
         (e) => say(e.message),
       );
       $("#work").oninput = (e) => save(c, m, { work: e.target.value });
@@ -251,7 +259,7 @@ function lesson(c, m, requested) {
         const field = document.createElement("textarea");
         field.readOnly = true;
         field.value =
-          "Act as my numerical methods tutor. Ask one question at a time, challenge unsupported claims, and ask me to teach the idea back with an example.\nCourse: " +
+          "Act as my tutor for this lesson. Ask one question at a time, challenge unsupported claims, and ask me to teach the idea back with an example.\nCourse: " +
           c.title + "\nLesson: " + m.title + "\nReading: " + m.reading + "\nQuestion: " + m.teach +
           "\nRubric: " + m.rubric.join("; ") + "\nMy reasoning: " +
           ($("#work").value || "I am starting here.");
@@ -544,12 +552,12 @@ async function route() {
   else if (page === "catalog") catalog();
   else if (page === "plan") plan(cid);
   else if (page === "course" && c) coursePage(c);
-  else if (page === "explore" && c) {
+  else if (page === "explore" && published.has(cid) && c?.activities?.explorer) {
     app.innerHTML = '<a href="#course/' + c.id + '">' + esc(c.title) +
       '</a><h1>Interactive lab</h1><div class="panel" id="simulation"></div>';
-    const loader = await import("./explore-" + c.id + ".js");
+    const loader = await import("./courses/" + c.id + "/explore.js");
     if ($("#simulation")) loader.mount($("#simulation"));
-  } else if (page === "companion" && c) await companion(c);
+  } else if (page === "companion" && published.has(cid) && c?.activities?.companion) await companion(c);
   else if (page === "lesson" && c && c.modules.some((x) => x.id === mid)) {
     lesson(
       c,
@@ -558,7 +566,7 @@ async function route() {
     );
   } else desk();
   window.scrollTo(0, 0);
-  document.title = (app.querySelector("h1")?.textContent || "Study desk") + " · Numerical Studio";
+  document.title = (app.querySelector("h1")?.textContent || "Study desk") + " · Learn Anything";
 }
 try {
   const ids = await (await fetch("/catalog.json")).json();

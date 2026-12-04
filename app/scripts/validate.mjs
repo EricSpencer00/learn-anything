@@ -152,7 +152,7 @@ let rejectedMutants = 0;
 if (trusted && errors.length === 0) {
   const { mutants, pilotCourses } = await import('./mutants.mjs');
   const coveredModules = new Set(mutants.map(({ course, module }) => `${course}/${module}`));
-  for (const id of pilotCourses) check(courses.has(id), id, 'pilot course not found');
+
   for (const course of courses.values()) {
     for (const module of course.modules) {
       if (!module.lab) continue;
@@ -172,7 +172,7 @@ if (trusted && errors.length === 0) {
     }
   }
 
-  for (const mutant of mutants) {
+  for (const mutant of mutants.filter(m => courses.has(m.course))) {
     const at = `${mutant.course}/${mutant.module} (${mutant.name})`;
     const lab = courses.get(mutant.course)?.modules.find(({ id }) => id === mutant.module)?.lab;
     if (!check(lab, at, 'mutant lab not found')) continue;

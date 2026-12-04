@@ -641,5 +641,11 @@
       ],
       "source": "https://relate.cs.illinois.edu/course/cs556-f26/"
     }
-  ]
+  ],
+  "activities": {
+    "explorer": true,
+    "companion": true,
+    "drill": true,
+    "illustration": 2
+  }
 }

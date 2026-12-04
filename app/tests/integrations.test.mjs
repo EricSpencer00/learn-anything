@@ -150,7 +150,7 @@ test('probe uses trusted question bank, addresses learner concept and awards no 
     return Response.json({content:[{type:'text',text:selection}]});
   });
   const probe={...args,mode:'probe',module:{teach:'Quantify the forward error.'},answer:attempt};
-  assert.deepEqual(await tutor(llm,probe),{reply:'In your discussion of forward error, what numerical error bound follows from your argument for a concrete input of your choice?'});
+  assert.deepEqual(await tutor(llm,probe),{reply:'What evidence would help someone check your reasoning?'});
   selection='Passed!';
   await assert.rejects(tutor(llm,probe),e=>e.status===503);
 });

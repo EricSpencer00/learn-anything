@@ -86,4 +86,4 @@ createServer(async (req, res) => {
   } catch {
     res.writeHead(500).end("Request failed");
   }
-}).listen(port, host, () => console.log("Numerical Studio listening at " + origin));
+}).listen(port, host, () => console.log("Learn Anything listening at " + origin));

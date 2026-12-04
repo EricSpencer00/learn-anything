@@ -629,5 +629,11 @@
       ],
       "source": "https://relate.cs.illinois.edu/course/CS598PA/"
     }
-  ]
+  ],
+  "activities": {
+    "explorer": true,
+    "companion": true,
+    "drill": true,
+    "illustration": 3
+  }
 }
