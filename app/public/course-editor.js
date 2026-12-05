@@ -28,7 +28,8 @@ export function downloadCourse(course) {
     { type: "application/json" }));
   const anchor = element("a");
   anchor.href = url;
-  anchor.download = course.id + ".json";
+  const name = typeof course?.id === "string" ? slug(course.id).slice(0, 96) : "";
+  anchor.download = (name || "saved-course") + ".json";
   document.body.append(anchor);
   anchor.click();
   anchor.remove();

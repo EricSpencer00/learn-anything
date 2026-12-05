@@ -521,7 +521,7 @@ async function workshop() {
     location.hash = "#course/" + c.id;
   }
   mountCourseEditor($("#course-editor"), preview, say);
-  const myCourses = courses.filter(c => !published.has(c.id));
+  const myCourses = getImportedCourses();
   if (myCourses.length) {
     const drafts = document.createElement("section");
     const title = document.createElement("h2");
@@ -529,14 +529,32 @@ async function workshop() {
     drafts.append(title);
     for (const course of myCourses) {
       const row = document.createElement("div");
-      row.className = "actions panel";
-      const open = document.createElement("a"), exportButton = document.createElement("button");
-      open.href = "#course/" + course.id;
-      open.textContent = course.title;
-      exportButton.textContent = "Export JSON";
-      exportButton.setAttribute("aria-label", "Export " + course.title + " as JSON");
+      row.className = "panel";
+      const actions = document.createElement("div"), exportButton = document.createElement("button");
+      actions.className = "actions";
+      const name = typeof course?.title === "string" && course.title.trim()
+        ? course.title : "Untitled saved course";
+      let reason;
+      try {
+        validateDraft(course);
+        if (published.has(course.id)) throw Error("A published course uses this ID. Rename your copy before importing it again.");
+      } catch (e) { reason = e.message; }
+      if (reason) {
+        const heading = document.createElement("strong"), notice = document.createElement("p");
+        heading.textContent = name;
+        notice.textContent = "This draft needs an update before it can open. " + reason;
+        row.append(heading, notice);
+      } else {
+        const open = document.createElement("a");
+        open.href = "#course/" + course.id;
+        open.textContent = name;
+        actions.append(open);
+      }
+      exportButton.textContent = reason ? "Export original JSON" : "Export JSON";
+      exportButton.setAttribute("aria-label", (reason ? "Export original " : "Export ") + name + " as JSON");
       exportButton.onclick = () => downloadCourse(course);
-      row.append(open, exportButton);
+      actions.append(exportButton);
+      row.append(actions);
       drafts.append(row);
     }
     app.append(drafts);

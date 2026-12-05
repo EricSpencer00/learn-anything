@@ -155,6 +155,34 @@ test('author a course without AI, study it, and import its export', async workfl
 });
 
 
+test('older drafts that fail validation still export unchanged', async workflow => {
+  const {page,context,errors} = await fixture(workflow,{width:390,height:844});
+  try {
+    const sample = await loadCourse('cs450');
+    const module = sample.modules.find(lesson => lesson.lab);
+    const base = {...sample, id:'legacy-course',title:'Old one-case draft',modules:[module]};
+    const old = structuredClone(base);
+    old.modules[0].lab.tests = old.modules[0].lab.tests.slice(0,1);
+    const current = {...base,id:'current-course',title:'Current draft'};
+    await page.goto(origin + '/#workshop');
+    await page.evaluate(drafts => localStorage.setItem('studio:imported',JSON.stringify(drafts)), [old,current]);
+    await page.reload();
+    await page.getByText(/draft needs an update.*expected 2–100 test cases/).waitFor();
+    assert.equal(await page.getByRole('link',{name:old.title,exact:true}).count(),0);
+    await page.getByRole('link',{name:current.title,exact:true}).waitFor();
+    const downloaded = page.waitForEvent('download');
+    await page.getByRole('button',{name:'Export original Old one-case draft as JSON'}).click();
+    assert.deepEqual(JSON.parse(await readFile(await (await downloaded).path(),'utf8')),old);
+    await page.getByText('Import course JSON',{exact:true}).click();
+    await page.getByLabel('Or paste course JSON').fill(JSON.stringify(old));
+    await page.getByRole('button',{name:'Preview course',exact:true}).click();
+    await page.getByRole('status').getByText(/expected 2–100 test cases/).waitFor();
+    await page.getByRole('link',{name:current.title,exact:true}).click();
+    await heading(page,current.title);
+    assert.deepEqual(errors,[]);
+  } finally { await context.close(); }
+});
+
 test('Academy browser workflows', async t => {
   await t.test('study desk, catalog, and course overview', async workflow => {
     const {context, page, errors} = await fixture(workflow, {width: 1200, height: 860});
