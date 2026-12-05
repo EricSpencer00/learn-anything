@@ -36,7 +36,14 @@ async function api(path, data) {
       : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(data) },
   );
   const j = await r.json();
-  if (!r.ok) throw Error(j.error || "Request failed");
+  if (!r.ok) {
+    if (r.status === 401 && !["me", "state", "notes"].includes(path)) {
+      me.user = null;
+      identity();
+      location.hash = "#host";
+    }
+    throw Error(j.error || "Request failed");
+  }
   return j;
 }
 const grade = (c, m) => state.grades.find((g) => g.course === c.id && g.module === m.id)?.score;
@@ -222,6 +229,8 @@ function lesson(c, m, requested) {
     ...(published.has(c.id) && m.lab ? ["Submit repo"] : []),
   ];
   let active = requested === "practice" ? "Practice" : (d.data.tab || "Study");
+  const accountTab = tab => ["Teach back", "Submit repo"].includes(tab);
+  if (!me.user && accountTab(active)) active = "Study";
   function stage(tab) {
     clearInterval(tick);
     active = tabs.includes(tab) ? tab : "Study";
@@ -229,7 +238,10 @@ function lesson(c, m, requested) {
     $("#tabs").innerHTML = tabs.map((t) =>
       `<button class="secondary" aria-pressed="${t === active}" data-tab="${t}">${t}</button>`
     ).join("");
-    $("#tabs").querySelectorAll("button").forEach((b) => b.onclick = () => stage(b.dataset.tab));
+    $("#tabs").querySelectorAll("button").forEach((b) => b.onclick = () => {
+      if (!me.user && accountTab(b.dataset.tab)) location.hash = "#host";
+      else stage(b.dataset.tab);
+    });
     const s = $("#stage");
     const source = c.sources.find((x) => x.url === m.source || x.title === m.source) || c.sources[0];
     if (active === "Workspace") mountWorkspace(s, m, d.data.workspace, value => save(c, m, {workspace:value}));
@@ -280,6 +292,7 @@ function lesson(c, m, requested) {
         ).join("");
       show();
       $("#coach").onclick = run(async () => {
+        if (!me.user) { location.hash = "#host"; return; }
         const answer = $("#ask").value;
         const r = await api("coach", { course: c.id, module: m.id, answer, history });
         history.push({ role: "user", content: answer }, { role: "assistant", content: r.reply });
@@ -493,13 +506,22 @@ function identity() {
     }</span><form action="/auth/logout" method="post"><button class="secondary">Sign out</button></form>`;
     return;
   }
-  host.innerHTML = me.methods.length
-    ? me.methods.map((p) =>
-      `<a class="secondary button" href="/auth/${p}">${
-        p === "github" ? "GitHub sign-in" : p === "local" ? "Local sign-in" : "More sign-in options"
-      }</a>`
-    ).join("")
-    : '<span class="meta">Public course library</span>';
+  host.innerHTML = me.methods.includes("local")
+    ? '<a class="secondary button" href="/auth/local">Local sign-in</a>'
+    : '<a href="#host">Account &amp; self-hosting</a>';
+}
+function hostPage() {
+  const localStart = "git clone https://github.com/EricSpencer00/learn-anything.git\ncd learn-anything/app\nnpm start";
+  const badge = me.methods.includes("github") ? '<a href="/auth/github">Sign in with GitHub</a>' :
+    '<p class="meta">GitHub sign-in is not configured on this host.</p>';
+  app.innerHTML =
+    '<h1>Host your own tutor</h1><p class="subtitle">Read, practice, and make courses here without signing in. For synced progress, calendar subscriptions, AI tutoring, or grading, run Learn Anything with your own settings and accounts.</p>' +
+    '<div class="actions"><a class="button" href="https://github.com/EricSpencer00/learn-anything/blob/main/docs/SETUP.md">Read the setup guide</a><a href="#catalog">Keep browsing</a></div>' +
+    '<section class="panel"><h2>Start locally</h2><p>Use Node 24.12 or newer. No account or API key is needed for local study.</p><pre class="prose"><code>' + esc(localStart) + '</code></pre>' +
+    '<a href="https://github.com/EricSpencer00/learn-anything">Get the source on GitHub</a></section>' +
+    '<section class="panel"><h2>Already have access?</h2>' + (me.user ? '<a href="#studio">Return to your study desk</a>' : badge +
+      (me.methods.includes("local") ? '<p><a href="/auth/local">Local sign-in</a></p>' : "") +
+      (me.methods.includes("broker") ? '<p><a href="/auth/broker">More sign-in options</a></p>' : "")) + '</section>';
 }
 function getImportedCourses() {
   try {
@@ -614,7 +636,12 @@ async function route() {
   document.querySelectorAll("nav a").forEach((a) =>
     a.toggleAttribute("aria-current", a.hash === location.hash)
   );
-  if (page === "workshop") await workshop();
+  if (page === "host") hostPage();
+  else if (!me.user && ["plan", "providers"].includes(page)) {
+    history.replaceState(null, "", "#host");
+    hostPage();
+  }
+  else if (page === "workshop") await workshop();
   else if (page === "providers") await providers();
   else if (page === "catalog") catalog();
   else if (page === "plan") plan(cid);

@@ -77,7 +77,12 @@ async function handle(req, env) {
     }
     return ci(req, env, p, user?.owner ?? null);
   }
-  if (!user) return json({ error: "Sign in to save progress or take an assessment." }, 401);
+  if (!user) {
+    if (!post && req.headers.get("sec-fetch-mode") === "navigate" && req.headers.get("accept")?.includes("text/html")) {
+      return new Response(null, { status: 302, headers: { location: "/#host", "cache-control": "no-store" } });
+    }
+    return json({ error: "Sign in to save progress or take an assessment.", signIn: "/#host" }, 401);
+  }
   const owner = user.owner;
   if (p === "/api/providers" && !post) return json(await cachedProviderCatalog(env));
   if (p === "/api/providers/refresh" && post) {

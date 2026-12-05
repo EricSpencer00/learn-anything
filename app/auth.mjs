@@ -16,7 +16,7 @@ function setCookie(req, name, value, seconds) {
 }
 export async function current(req, env) {
   const token = cookie(req, "studio_session");
-  if (!token) return null;
+  if (!token || !env.DB) return null;
   return env.DB.prepare("SELECT owner,name FROM sessions WHERE id=? AND expires>?").bind(
     await digest(token),
     Date.now(),
@@ -131,7 +131,7 @@ export async function auth(req, env, path) {
     headers: {
       authorization: "Bearer " + token.access_token,
       accept: "application/json",
-      "user-agent": "Numerical-Studio",
+      "user-agent": "Learn-Anything",
     },
   });
   const user = await res.json();

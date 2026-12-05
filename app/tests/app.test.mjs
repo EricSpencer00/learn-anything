@@ -137,6 +137,15 @@ test("course drafts use the same structural checks as contributions", () => {
   const malformed = { ...course, modules: [null] };
   assert.throws(() => validateDraft(malformed), /expected a module object/);
 });
+test("signed-out document requests lead to hosting but APIs keep their denial", async () => {
+  const f = await fixture();
+  const doc = await f.call("/api/providers", undefined, {"sec-fetch-mode":"navigate", accept:"text/html"});
+  assert.equal(doc.status, 302);
+  assert.equal(doc.headers.get("location"), "/#host");
+  const api = await f.call("/api/providers");
+  assert.equal(api.status, 401);
+  assert.equal((await api.json()).signIn, "/#host");
+});
 test("GitHub OAuth flow binds callback to a browser and restricts enrollment", async (t) => {
   const f = await fixture();
   Object.assign(f.env, { GITHUB_CLIENT_ID: "client", GITHUB_CLIENT_SECRET: "secret" });

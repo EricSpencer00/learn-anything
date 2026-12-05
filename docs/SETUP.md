@@ -23,6 +23,10 @@ Each of the 53 lessons includes a seeded retrieval exercise. A correct response 
 
 In **Calendar**, choose the course and goal date. The app distributes lesson targets by estimated effort and calculates the weekly load. Subscribe once per course with Google Calendar or another calendar client. A subscribed calendar follows subsequent deadline changes on the client's refresh schedule. An imported ICS is a snapshot. Feed URLs grant read access to the course schedule. Each link takes you back to its lesson. Your accountability grade averages best scores on due lessons, counting unassessed work as zero. The 80% mastery threshold also requires both examiners to agree on the rubric.
 
+## Public and account-only features
+
+Guests can read, practice, use local workspaces, and create or import courses. Account-only tools check the tutor’s session cookie. If you’re signed out, they open the self-hosting guide instead of starting a GitHub authorization flow automatically. A configured host offers a plain GitHub sign-in link on that page.
+
 ## Deploy your own Cloudflare studio
 
 Give this README to a coding agent with web access. Tell it your Cloudflare zone, intended hostname, allowed GitHub login, desired model provider and monthly ceiling. It can validate content, set up the database, deploy, and test the site. Enter credentials at the provider's secret prompt. Use a hostname you control and an allowlist of your own GitHub logins.

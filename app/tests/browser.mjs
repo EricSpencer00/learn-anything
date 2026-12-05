@@ -39,7 +39,7 @@ async function loadCourse(id) {
   return JSON.parse(await readFile(new URL(`courses/${id}.json`, assetsRoot), 'utf8'));
 }
 
-async function fixture(t, viewport) {
+async function fixture(t, viewport, config = {}) {
   const {chromium} = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
   const browser = await chromium.launch({
     headless: true,
@@ -51,7 +51,7 @@ async function fixture(t, viewport) {
   for (const name of ['schema.sql', 'ci.sql', 'providers.sql']) {
     DB.migrate(await readFile(new URL(`../${name}`, import.meta.url), 'utf8'));
   }
-  const env = {DB, ASSETS: {fetch: asset}, LOCAL_DEMO: 'yes', SELF_HOSTED: 'true'};
+  const env = {DB, ASSETS: {fetch: asset}, LOCAL_DEMO: 'yes', SELF_HOSTED: 'true', ...config};
   const context = await browser.newContext({viewport});
   const errors = [];
   await context.route('**/*', async route => {
@@ -179,6 +179,34 @@ test('older drafts that fail validation still export unchanged', async workflow 
     await page.getByRole('status').getByText(/expected 2–100 test cases/).waitFor();
     await page.getByRole('link',{name:current.title,exact:true}).click();
     await heading(page,current.title);
+    assert.deepEqual(errors,[]);
+  } finally { await context.close(); }
+});
+
+test('public study stays open; account features route through self-hosting', async workflow => {
+  const {page,context,errors} = await fixture(workflow,{width:390,height:844}, {
+    LOCAL_DEMO: 'no', GITHUB_CLIENT_ID: 'test-id', GITHUB_CLIENT_SECRET: 'test-secret',
+  });
+  try {
+    await page.goto(origin);
+    await heading(page,'Learn Anything');
+    assert.equal(await page.getByRole('link',{name:'Sign in with GitHub'}).count(),0);
+    await page.getByRole('link',{name:'Calendar',exact:true}).click();
+    await heading(page,'Host your own tutor');
+    assert.equal(await page.getByRole('link',{name:'Sign in with GitHub'}).getAttribute('href'),'/auth/github');
+    await page.getByRole('link',{name:'Keep browsing'}).click();
+    await heading(page,'Browse courses');
+    await page.goto(origin + '/#lesson/writing-clear-instructions/actions-in-order');
+    await heading(page,'Put actions in the order they happen');
+    await page.getByRole('button',{name:'Practice',exact:true}).click();
+    await page.getByRole('button',{name:'Practice in another chat'}).waitFor();
+    await page.getByRole('button',{name:'Ask a question',exact:true}).click();
+    await heading(page,'Host your own tutor');
+    await page.goto(origin + '/#lesson/writing-clear-instructions/actions-in-order');
+    await page.getByRole('button',{name:'Teach back',exact:true}).click();
+    await heading(page,'Host your own tutor');
+    await page.goto(origin + '/#providers');
+    await heading(page,'Host your own tutor');
     assert.deepEqual(errors,[]);
   } finally { await context.close(); }
 });
