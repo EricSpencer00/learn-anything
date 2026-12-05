@@ -19,7 +19,7 @@
     }
   ],
   "vars": {
-    "GITHUB_ALLOWLIST": "EricSpencer00",
+    "GITHUB_ALLOWLIST": "",
     "DAILY_AI_REQUESTS": "20"
   },
   "workers_dev": false

@@ -35,7 +35,7 @@ if (!config) {
   config.d1_databases[0].database_id = db.uuid;
   config.workers_dev = !host;
   if (host) config.routes = [{ pattern: host, custom_domain: true }];
-  config.vars.GITHUB_ALLOWLIST = process.env.GITHUB_ALLOWLIST || "EricSpencer00";
+  config.vars.GITHUB_ALLOWLIST = process.env.GITHUB_ALLOWLIST || "";
   await writeFile("wrangler.json", JSON.stringify(config, null, 2) + "\n", { flag: "wx" });
 }
 if (host && !config.routes?.some((r) => r.pattern === host)) {

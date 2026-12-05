@@ -516,3 +516,18 @@ dialog::backdrop {
 .model-result dl {display:grid;grid-template-columns:minmax(0,1fr) minmax(4em,1fr);gap:.5rem}
 .model-result dd {margin:0;font-variant-numeric:tabular-nums}
 .model-result meter {display:block;width:100%}
+
+#course-editor fieldset {
+  min-width: 0;
+  padding: 12px 16px 16px;
+  border: 1px solid #d6dae0;
+  border-radius: 8px;
+  margin: 0 0 16px;
+}
+#course-editor legend {
+  padding: 0 6px;
+  font-weight: 650;
+}
+#course-editor textarea {
+  min-height: 5rem;
+}

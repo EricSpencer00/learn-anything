@@ -129,6 +129,23 @@ test("calendar and import reject malformed input", () => {
   assert.equal(events.length, 14);
   assert.ok(calendar(events, 0).split("\r\n").every((line) => Buffer.byteLength(line) <= 75));
 });
+test("course drafts use the same structural checks as contributions", () => {
+  const draft = structuredClone(course);
+  const lab = draft.modules.find(m => m.lab).lab;
+  lab.tests = lab.tests.slice(0, 1);
+  assert.throws(() => validateDraft(draft), /lab.tests: expected 2–100 test cases/);
+  const malformed = { ...course, modules: [null] };
+  assert.throws(() => validateDraft(malformed), /expected a module object/);
+});
+test("signed-out document requests lead to hosting but APIs keep their denial", async () => {
+  const f = await fixture();
+  const doc = await f.call("/api/providers", undefined, {"sec-fetch-mode":"navigate", accept:"text/html"});
+  assert.equal(doc.status, 302);
+  assert.equal(doc.headers.get("location"), "/#host");
+  const api = await f.call("/api/providers");
+  assert.equal(api.status, 401);
+  assert.equal((await api.json()).signIn, "/#host");
+});
 test("GitHub OAuth flow binds callback to a browser and restricts enrollment", async (t) => {
   const f = await fixture();
   Object.assign(f.env, { GITHUB_CLIENT_ID: "client", GITHUB_CLIENT_SECRET: "secret" });
@@ -151,6 +168,10 @@ test("GitHub OAuth flow binds callback to a browser and restricts enrollment", a
   assert.equal((await f.call(a.path)).status, 400);
   assert.equal((await f.call(a.path, undefined, { cookie: a.cookie })).status, 403);
   name = "EricSpencer00";
+  const ownerOnFreshFork = await flow();
+  assert.equal((await f.call(ownerOnFreshFork.path, undefined, { cookie: ownerOnFreshFork.cookie })).status, 403);
+  f.env.GITHUB_ALLOWLIST = "example-member";
+  name = "example-member";
   const b = await flow();
   assert.equal((await f.call(b.path, undefined, { cookie: b.cookie })).status, 302);
   assert.equal((await f.call(b.path, undefined, { cookie: b.cookie })).status, 400);

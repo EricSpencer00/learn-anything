@@ -39,7 +39,7 @@ async function loadCourse(id) {
   return JSON.parse(await readFile(new URL(`courses/${id}.json`, assetsRoot), 'utf8'));
 }
 
-async function fixture(t, viewport) {
+async function fixture(t, viewport, config = {}) {
   const {chromium} = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
   const browser = await chromium.launch({
     headless: true,
@@ -51,7 +51,7 @@ async function fixture(t, viewport) {
   for (const name of ['schema.sql', 'ci.sql', 'providers.sql']) {
     DB.migrate(await readFile(new URL(`../${name}`, import.meta.url), 'utf8'));
   }
-  const env = {DB, ASSETS: {fetch: asset}, LOCAL_DEMO: 'yes', SELF_HOSTED: 'true'};
+  const env = {DB, ASSETS: {fetch: asset}, LOCAL_DEMO: 'yes', SELF_HOSTED: 'true', ...config};
   const context = await browser.newContext({viewport});
   const errors = [];
   await context.route('**/*', async route => {
@@ -101,6 +101,116 @@ async function signIn(page) {
   assert.equal(await page.locator('#identity > span').textContent(), 'Local learner');
 }
 
+test('author a course without AI, study it, and import its export', async workflow => {
+  const {page,context,errors} = await fixture(workflow,{width:390,height:844});
+  try {
+    await page.goto(origin + '/#workshop');
+    await page.getByText('Write a course',{exact:true}).click();
+    const fields = {
+      'Course title': 'Sketch a transit map',
+      'Subject': 'Design',
+      'Course summary': 'Practice legible transit maps.',
+      'Reference title': 'Writing for Web Accessibility',
+      'Reference URL (HTTPS)': 'https://www.w3.org/WAI/tips/writing/',
+      'Lesson title': 'Label the stations',
+      'Learning goals (one per line)': 'Design readable labels.\nCheck their contrast.',
+      'Explanation': 'Use text labels in addition to color.',
+      'Worked example': 'Give the first stop a name.',
+      'Practice question': 'Name three stops.',
+      'Answer and reasoning': 'Use names that distinguish the stops.',
+      'Teach-back prompt': 'Explain why color is not sufficient.',
+      'What a good answer includes (one per line)': 'Three distinct names.',
+    };
+    for (const [label,value] of Object.entries(fields)) await page.getByLabel(label,{exact:true}).fill(value);
+    await page.getByLabel('Lesson workspace',{exact:true}).selectOption('writing');
+    await page.getByRole('button',{name:'Add lesson',exact:true}).click();
+    assert.equal(await page.locator('#course-editor legend').count(),3);
+    await page.getByRole('group',{name:'Lesson 2',exact:true}).getByRole('button',{name:'Remove lesson'}).click();
+    const downloaded = page.waitForEvent('download');
+    await page.getByRole('button',{name:'Download course JSON'}).click();
+    const draftFile = await downloaded;
+    assert.equal(draftFile.suggestedFilename(),'sketch-a-transit-map.json');
+    const json = JSON.parse(await readFile(await draftFile.path(),'utf8'));
+    assert.deepEqual(json.modules[0].objectives,['Design readable labels.','Check their contrast.']);
+    assert.equal(json.modules[0].workspace,'writing');
+    await page.getByRole('button',{name:'Save and study'}).click();
+    await heading(page,'Sketch a transit map');
+    await page.getByRole('link',{name:'Study this course'}).click();
+    await heading(page,'Label the stations');
+    await page.reload();
+    await heading(page,'Label the stations');
+    await page.getByRole('link',{name:'Workshop',exact:true}).click();
+    await page.getByRole('button',{name:'Export Sketch a transit map as JSON'}).waitFor();
+    await page.getByText('Import course JSON',{exact:true}).click();
+    const demoDownload = page.waitForEvent('download');
+    await page.getByRole('button',{name:'Download an example'}).click();
+    const demoFile = await demoDownload;
+    assert.equal(demoFile.suggestedFilename(),'my-writing-course.json');
+    await page.getByLabel('Open a course JSON file').setInputFiles(await demoFile.path());
+    await page.getByRole('button',{name:'Preview course',exact:true}).click();
+    await heading(page,'My writing course');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth),390);
+    assert.deepEqual(errors,[]);
+  } finally { await context.close(); }
+});
+
+
+test('older drafts that fail validation still export unchanged', async workflow => {
+  const {page,context,errors} = await fixture(workflow,{width:390,height:844});
+  try {
+    const sample = await loadCourse('cs450');
+    const module = sample.modules.find(lesson => lesson.lab);
+    const base = {...sample, id:'legacy-course',title:'Old one-case draft',modules:[module]};
+    const old = structuredClone(base);
+    old.modules[0].lab.tests = old.modules[0].lab.tests.slice(0,1);
+    const current = {...base,id:'current-course',title:'Current draft'};
+    await page.goto(origin + '/#workshop');
+    await page.evaluate(drafts => localStorage.setItem('studio:imported',JSON.stringify(drafts)), [old,current]);
+    await page.reload();
+    await page.getByText(/draft needs an update.*expected 2–100 test cases/).waitFor();
+    assert.equal(await page.getByRole('link',{name:old.title,exact:true}).count(),0);
+    await page.getByRole('link',{name:current.title,exact:true}).waitFor();
+    const downloaded = page.waitForEvent('download');
+    await page.getByRole('button',{name:'Export original Old one-case draft as JSON'}).click();
+    assert.deepEqual(JSON.parse(await readFile(await (await downloaded).path(),'utf8')),old);
+    await page.getByText('Import course JSON',{exact:true}).click();
+    await page.getByLabel('Or paste course JSON').fill(JSON.stringify(old));
+    await page.getByRole('button',{name:'Preview course',exact:true}).click();
+    await page.getByRole('status').getByText(/expected 2–100 test cases/).waitFor();
+    await page.getByRole('link',{name:current.title,exact:true}).click();
+    await heading(page,current.title);
+    assert.deepEqual(errors,[]);
+  } finally { await context.close(); }
+});
+
+test('public study stays open; account features route through self-hosting', async workflow => {
+  const {page,context,errors} = await fixture(workflow,{width:390,height:844}, {
+    LOCAL_DEMO: 'no', GITHUB_CLIENT_ID: 'test-id', GITHUB_CLIENT_SECRET: 'test-secret',
+  });
+  try {
+    await page.goto(origin);
+    await heading(page,'Learn Anything');
+    assert.equal(await page.getByRole('link',{name:'Sign in with GitHub'}).count(),0);
+    await page.getByRole('link',{name:'Calendar',exact:true}).click();
+    await heading(page,'Host your own tutor');
+    assert.equal(await page.getByRole('link',{name:'Sign in with GitHub'}).getAttribute('href'),'/auth/github');
+    await page.getByRole('link',{name:'Keep browsing'}).click();
+    await heading(page,'Browse courses');
+    await page.goto(origin + '/#lesson/writing-clear-instructions/actions-in-order');
+    await heading(page,'Put actions in the order they happen');
+    await page.getByRole('button',{name:'Practice',exact:true}).click();
+    await page.getByRole('button',{name:'Practice in another chat'}).waitFor();
+    await page.getByRole('button',{name:'Ask a question',exact:true}).click();
+    await heading(page,'Host your own tutor');
+    await page.goto(origin + '/#lesson/writing-clear-instructions/actions-in-order');
+    await page.getByRole('button',{name:'Teach back',exact:true}).click();
+    await heading(page,'Host your own tutor');
+    await page.goto(origin + '/#providers');
+    await heading(page,'Host your own tutor');
+    assert.deepEqual(errors,[]);
+  } finally { await context.close(); }
+});
+
 test('Academy browser workflows', async t => {
   await t.test('study desk, catalog, and course overview', async workflow => {
     const {context, page, errors} = await fixture(workflow, {width: 1200, height: 860});
@@ -111,7 +221,7 @@ test('Academy browser workflows', async t => {
       await heading(page, 'Learn Anything');
       await page.getByRole('link', {name: 'Library', exact: true}).click();
       await heading(page, 'Browse courses');
-      assert.equal(await page.locator('.card').count(), 6);
+      assert.equal(await page.locator('.card').count(), 7);
       await page.getByLabel('Subject', {exact:true}).selectOption('History');
       assert.equal(await page.locator('.card').count(), 1);
       await page.getByLabel('Subject', {exact:true}).selectOption('');
